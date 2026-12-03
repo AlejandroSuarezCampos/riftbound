@@ -93,6 +93,7 @@ export interface UserSettings {
   defaultLang: string
   defaultCondition: Condition
   theme: 'system' | 'light' | 'dark'
+  style: 'wrapped' | 'minimal'
 }
 
 export interface LangPrice {

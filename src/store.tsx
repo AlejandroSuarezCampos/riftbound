@@ -4,7 +4,7 @@ import { loadCatalog, type Catalog } from './lib/catalog'
 import { langKey, unitPrice } from './lib/pricing'
 import type { CollectionItem, Deck, LangPrice, NewCollectionItem, UserSettings, ValueSnapshot } from './lib/types'
 
-export const DEFAULT_SETTINGS: UserSettings = { priceMode: 'langMin', defaultLang: 'en', defaultCondition: 'NM', theme: 'system' }
+export const DEFAULT_SETTINGS: UserSettings = { priceMode: 'langMin', defaultLang: 'en', defaultCondition: 'NM', theme: 'system', style: 'wrapped' }
 
 interface Toast {
   id: number
@@ -49,13 +49,16 @@ export const useStore = () => {
 export const useCatalog = () => useStore().catalog!
 
 const THEME_KEY = 'riftvault:theme'
+const STYLE_KEY = 'riftvault:style'
 
-export function applyTheme(t: UserSettings['theme']) {
+export function applyTheme(t: UserSettings['theme'], style: UserSettings['style']) {
   const root = document.documentElement
   if (t === 'system') root.removeAttribute('data-theme')
   else root.setAttribute('data-theme', t)
+  root.setAttribute('data-style', style)
   try {
     localStorage.setItem(THEME_KEY, t)
+    localStorage.setItem(STYLE_KEY, style)
   } catch {
     /* ignore */
   }
@@ -84,12 +87,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [snapshots, setSnapshots] = useState<ValueSnapshot[]>([])
   const [settings, setSettingsState] = useState<UserSettings>(() => {
     let theme: UserSettings['theme'] = 'system'
+    let style: UserSettings['style'] = DEFAULT_SETTINGS.style
     try {
       theme = (localStorage.getItem(THEME_KEY) as UserSettings['theme']) || 'system'
+      style = (localStorage.getItem(STYLE_KEY) as UserSettings['style']) || style
     } catch {
       /* ignore */
     }
-    return { ...DEFAULT_SETTINGS, theme }
+    return { ...DEFAULT_SETTINGS, theme, style }
   })
   const [langPrices, setLangPrices] = useState<Record<string, LangPrice>>({})
   const [langStatus, setLangStatus] = useState<Store['langStatus']>({ configured: null, loading: false, pending: 0 })
@@ -104,8 +109,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    applyTheme(settings.theme)
-  }, [settings.theme])
+    applyTheme(settings.theme, settings.style)
+  }, [settings.theme, settings.style])
 
   useEffect(() => {
     loadCatalog().then(setCatalog)
@@ -132,7 +137,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setItems(i)
         setDecks(d)
         setSnapshots(s)
-        setSettingsState((cur) => ({ ...cur, ...st, theme: st.theme ?? cur.theme }))
+        setSettingsState((cur) => ({ ...cur, ...st, theme: st.theme ?? cur.theme, style: st.style ?? cur.style }))
       })
       .catch((e) => toast(`Error cargando datos: ${e.message ?? e}`))
       .finally(() => setLoading(false))

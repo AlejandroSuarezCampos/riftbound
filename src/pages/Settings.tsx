@@ -24,8 +24,22 @@ export default function Settings() {
       </div>
 
       <div className="section-title">Apariencia</div>
-      <div className="card row">
-        <span style={{ flex: 1 }}>Tema</span>
+      <div className="card row" style={{ marginBottom: 12 }}>
+        <span style={{ flex: 1 }}>Estilo</span>
+        <Segmented<UserSettings['style']>
+          value={settings.style}
+          onChange={(style) => setSettings({ style })}
+          options={[
+            { value: 'wrapped', label: 'Wrapped' },
+            { value: 'minimal', label: 'Minimal' },
+          ]}
+        />
+      </div>
+      <div className="card row" style={settings.style === 'wrapped' ? { opacity: 0.5, pointerEvents: 'none' } : undefined}>
+        <span style={{ flex: 1 }}>
+          Tema
+          {settings.style === 'wrapped' && <span className="small muted" style={{ display: 'block' }}>El estilo Wrapped siempre es oscuro</span>}
+        </span>
         <Segmented<UserSettings['theme']>
           value={settings.theme}
           onChange={(theme) => setSettings({ theme })}

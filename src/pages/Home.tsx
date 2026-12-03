@@ -72,11 +72,12 @@ export default function Home() {
       </div>
 
       <div className="hero">
+        <div className="hero-kicker">Riftbound · {new Date().getFullYear()} Vault</div>
         <div className="stat-label">Valor de tu colección</div>
         <div className="stat-value">{eur(value)}</div>
         <div className="stat-foot">
           {change !== null && (
-            <span style={{ color: change >= 0 ? '#30d158' : '#ff453a', fontWeight: 600 }}>
+            <span className={change >= 0 ? 'pos' : 'neg'} style={{ fontWeight: 600 }}>
               {change >= 0 ? '+' : ''}
               {eur(change)} desde {new Date(first.day).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })} ·{' '}
             </span>
@@ -133,7 +134,7 @@ export default function Home() {
               Tus cartas más valiosas
               <Link className="small" to="/coleccion?sort=priceDesc">Ver todas</Link>
             </div>
-            <div className="cgrid">
+            <div className="cgrid ranked">
               {stats.top.map((r, i) => (
                 <button className="ctile" key={i} onClick={() => setOpen(r.card)}>
                   <CardImage card={r.card}>

@@ -1,0 +1,522 @@
+/* =====================================================================
+   Estilo "Wrapped": fondo negro con gradientes líquidos iridiscentes,
+   grano, tipografía display itálica condensada y acento lima.
+   Se activa con <html data-style="wrapped">.
+   ===================================================================== */
+
+/* elementos que solo existen en Wrapped */
+.aurora,
+.hero-kicker {
+  display: none;
+}
+
+:root[data-style='wrapped'] {
+  color-scheme: dark;
+  --w-coral: #ff6b5b;
+  --w-lilac: #9b8cff;
+  --w-violet: #5b3fd6;
+  --w-cyan: #7ef0e6;
+  --w-lime: #cdf564;
+  --w-green: #2e6b25;
+  --w-ink: #0a0a0c;
+  --w-display: 'Archivo Variable', 'Archivo', 'Arial Narrow', Impact, sans-serif;
+  --w-holo: linear-gradient(115deg, var(--w-coral) 0%, var(--w-lilac) 28%, var(--w-cyan) 50%, var(--w-lime) 72%, var(--w-coral) 100%);
+
+  --bg: #0a0a0c;
+  --bg-elev: #17171b;
+  --bg-sunken: #101013;
+  --fill: rgba(255, 255, 255, 0.07);
+  --fill-strong: rgba(255, 255, 255, 0.14);
+  --text: #f6f5ef;
+  --text-2: rgba(246, 245, 239, 0.62);
+  --text-3: rgba(246, 245, 239, 0.38);
+  --sep: rgba(255, 255, 255, 0.09);
+  --accent: #cdf564;
+  --accent-text: #cdf564;
+  --accent-soft: rgba(205, 245, 100, 0.14);
+  --green: #b9f25a;
+  --red: #ff6b5b;
+  --orange: #ffb35c;
+  --nav: rgba(8, 8, 10, 0.66);
+  --seg-on: #cdf564;
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 18px 50px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 40px 120px rgba(0, 0, 0, 0.7);
+  --radius: 22px;
+}
+
+/* ---------- fondo líquido + grano ---------- */
+[data-style='wrapped'] body {
+  background: var(--w-ink);
+}
+[data-style='wrapped'] .aurora {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+[data-style='wrapped'] .aurora span {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.5;
+  animation: drift 38s ease-in-out infinite alternate;
+}
+[data-style='wrapped'] .aurora .b1 {
+  width: 55vmax;
+  height: 40vmax;
+  right: -18vmax;
+  top: -18vmax;
+  background: radial-gradient(circle at 40% 50%, var(--w-coral), transparent 62%), radial-gradient(circle at 70% 60%, var(--w-lilac), transparent 60%);
+}
+[data-style='wrapped'] .aurora .b2 {
+  width: 50vmax;
+  height: 38vmax;
+  left: -20vmax;
+  bottom: -20vmax;
+  background: radial-gradient(circle at 50% 40%, var(--w-green), transparent 60%), radial-gradient(circle at 60% 60%, #6e9f2a, transparent 55%);
+  opacity: 0.55;
+  animation-duration: 46s;
+}
+[data-style='wrapped'] .aurora .b3 {
+  width: 30vmax;
+  height: 22vmax;
+  left: 30vw;
+  top: 55vh;
+  background: radial-gradient(circle, var(--w-violet), transparent 65%);
+  opacity: 0.28;
+  animation-duration: 52s;
+}
+[data-style='wrapped'] .aurora .b4 {
+  width: 22vmax;
+  height: 18vmax;
+  right: 8vw;
+  bottom: 6vh;
+  background: radial-gradient(circle, var(--w-cyan), transparent 65%);
+  opacity: 0.16;
+  animation-duration: 60s;
+}
+@keyframes drift {
+  0% {
+    transform: translate(0, 0) rotate(0deg) scale(1);
+  }
+  50% {
+    transform: translate(-4vw, 3vh) rotate(18deg) scale(1.12);
+  }
+  100% {
+    transform: translate(3vw, -2vh) rotate(-12deg) scale(0.95);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-style='wrapped'] .aurora span {
+    animation: none;
+  }
+}
+/* grano analógico sobre toda la página */
+[data-style='wrapped'] body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  pointer-events: none;
+  opacity: 0.09;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ---------- tipografía display ---------- */
+[data-style='wrapped'] .page-title,
+[data-style='wrapped'] .auth h1 {
+  font-family: var(--w-display);
+  font-style: italic;
+  font-weight: 900;
+  font-stretch: 72%;
+  text-transform: uppercase;
+  letter-spacing: -0.015em;
+  line-height: 0.95;
+  font-size: 58px;
+  text-shadow: -2px 0 rgba(255, 107, 91, 0.75), 2px 0 rgba(155, 140, 255, 0.75);
+}
+[data-style='wrapped'] .page-sub {
+  font-size: 16px;
+  margin-top: 10px;
+}
+[data-style='wrapped'] .section-title {
+  font-family: var(--w-display);
+  font-style: italic;
+  font-weight: 800;
+  font-stretch: 100%;
+  color: var(--w-lime);
+  letter-spacing: -0.01em;
+}
+[data-style='wrapped'] .section-title .small,
+[data-style='wrapped'] .section-title a {
+  font-family: var(--font);
+  font-style: normal;
+  font-weight: 500;
+}
+[data-style='wrapped'] .stat-value {
+  font-family: var(--w-display);
+  font-style: italic;
+  font-weight: 900;
+  font-stretch: 80%;
+  letter-spacing: -0.01em;
+}
+[data-style='wrapped'] .stat-label {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 11px;
+  font-weight: 600;
+}
+[data-style='wrapped'] .brand {
+  font-family: var(--w-display);
+  font-style: italic;
+  font-weight: 900;
+  font-stretch: 75%;
+  text-transform: uppercase;
+  font-size: 21px;
+  letter-spacing: -0.01em;
+}
+[data-style='wrapped'] .detail h2 {
+  font-family: var(--w-display);
+  font-style: italic;
+  font-weight: 900;
+  font-stretch: 78%;
+  text-transform: uppercase;
+  font-size: 36px;
+  line-height: 1;
+}
+
+/* ---------- navegación ---------- */
+[data-style='wrapped'] .nav {
+  border-bottom-color: rgba(255, 255, 255, 0.06);
+}
+[data-style='wrapped'] .nav-link.active {
+  background: var(--w-lime);
+  color: var(--w-ink);
+}
+[data-style='wrapped'] .avatar {
+  background: var(--w-holo);
+  background-size: 200% 200%;
+  color: var(--w-ink);
+  font-weight: 800;
+}
+[data-style='wrapped'] .tabbar a.active {
+  color: var(--w-lime);
+}
+
+/* ---------- superficies ---------- */
+[data-style='wrapped'] .card,
+[data-style='wrapped'] .list,
+[data-style='wrapped'] .deck-tile {
+  background: rgba(22, 22, 26, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  backdrop-filter: blur(24px) saturate(140%);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+}
+[data-style='wrapped'] .card[style*='bg-sunken'] {
+  background: rgba(255, 255, 255, 0.04) !important;
+}
+
+/* hero: gradiente líquido como el póster de Wrapped */
+[data-style='wrapped'] .hero {
+  color: var(--w-ink);
+  border-radius: 28px;
+  padding: 36px;
+  background:
+    radial-gradient(ellipse 60% 70% at 8% 20%, var(--w-coral) 0%, transparent 60%),
+    radial-gradient(ellipse 45% 60% at 38% 35%, #d9fbf4 0%, transparent 55%),
+    radial-gradient(ellipse 50% 70% at 55% 70%, var(--w-lilac) 0%, transparent 60%),
+    radial-gradient(ellipse 35% 55% at 72% 30%, var(--w-cyan) 0%, transparent 60%),
+    radial-gradient(ellipse 45% 70% at 95% 85%, var(--w-coral) 0%, transparent 60%),
+    radial-gradient(ellipse 40% 60% at 92% 10%, #121214 0%, transparent 70%),
+    linear-gradient(120deg, #3b6d24, #8c7cf0 45%, #ff7a68);
+  background-size: 140% 140%;
+  animation: liquid 24s ease-in-out infinite alternate;
+  box-shadow: 0 30px 90px rgba(155, 140, 255, 0.25);
+}
+[data-style='wrapped'] .hero::after {
+  inset: 0;
+  right: auto;
+  top: auto;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  opacity: 0.22;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+@keyframes liquid {
+  0% {
+    background-position: 0% 0%;
+  }
+  100% {
+    background-position: 100% 100%;
+  }
+}
+[data-style='wrapped'] .hero > * {
+  position: relative;
+  z-index: 1;
+}
+[data-style='wrapped'] .hero-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--w-display);
+  font-style: italic;
+  font-weight: 900;
+  font-stretch: 75%;
+  text-transform: uppercase;
+  font-size: 15px;
+  letter-spacing: 0.02em;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--w-ink);
+  color: var(--w-lime);
+  margin-bottom: 18px;
+}
+[data-style='wrapped'] .hero .stat-label,
+[data-style='wrapped'] .hero .stat-foot {
+  color: rgba(10, 10, 12, 0.72);
+}
+[data-style='wrapped'] .hero .stat-value {
+  font-size: 92px;
+  line-height: 0.95;
+  margin-top: 8px;
+  color: var(--w-ink);
+  text-shadow: -2px 0 rgba(255, 107, 91, 0.9), 2px 0 rgba(155, 140, 255, 0.9);
+}
+[data-style='wrapped'] .hero .pos {
+  color: #1d4d0b;
+}
+[data-style='wrapped'] .hero .neg {
+  color: #8a1408;
+}
+
+/* ---------- controles ---------- */
+[data-style='wrapped'] .btn {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-weight: 600;
+}
+[data-style='wrapped'] .btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+[data-style='wrapped'] .btn.primary {
+  background: var(--w-lime);
+  border-color: transparent;
+  color: var(--w-ink);
+  box-shadow: 0 6px 24px rgba(205, 245, 100, 0.25);
+}
+[data-style='wrapped'] .btn.ghost {
+  background: transparent;
+  border-color: transparent;
+}
+[data-style='wrapped'] .btn.danger {
+  color: var(--w-coral);
+}
+[data-style='wrapped'] .segmented {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  padding: 3px;
+}
+[data-style='wrapped'] .segmented button {
+  border-radius: 999px;
+  font-weight: 600;
+}
+[data-style='wrapped'] .segmented button.on {
+  color: var(--w-ink);
+}
+[data-style='wrapped'] .switch.on {
+  background: var(--w-lime);
+}
+[data-style='wrapped'] .switch.on::after {
+  background: var(--w-ink);
+}
+[data-style='wrapped'] .chip-btn.on {
+  background: var(--w-lime);
+  color: var(--w-ink);
+}
+[data-style='wrapped'] .chip.foil,
+[data-style='wrapped'] .badge-own.foil {
+  background: var(--w-holo);
+  color: var(--w-ink);
+}
+[data-style='wrapped'] .chip.ok {
+  background: rgba(205, 245, 100, 0.16);
+  color: var(--w-lime);
+}
+[data-style='wrapped'] .input,
+[data-style='wrapped'] .select,
+[data-style='wrapped'] .textarea {
+  background-color: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+[data-style='wrapped'] .input:focus,
+[data-style='wrapped'] .select:focus,
+[data-style='wrapped'] .textarea:focus {
+  border-color: var(--w-lime);
+}
+[data-style='wrapped'] .select option,
+[data-style='wrapped'] .select optgroup {
+  background: #17171b;
+}
+[data-style='wrapped'] .search .input {
+  background: rgba(255, 255, 255, 0.07);
+}
+[data-style='wrapped'] .add-badge {
+  background: var(--w-lime);
+  color: var(--w-ink);
+}
+[data-style='wrapped'] .bar > div {
+  background: linear-gradient(90deg, var(--w-lilac), var(--w-coral) 60%, var(--w-lime));
+}
+[data-style='wrapped'] .toast {
+  background: rgba(20, 20, 24, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+[data-style='wrapped'] .toast button {
+  color: var(--w-lime);
+}
+
+/* ---------- cartas: brillo holográfico de "trading card" ---------- */
+[data-style='wrapped'] .cimg {
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+}
+[data-style='wrapped'] .cimg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 20%, rgba(255, 107, 91, 0.35) 38%, rgba(126, 240, 230, 0.4) 50%, rgba(205, 245, 100, 0.35) 62%, transparent 80%);
+  background-size: 250% 250%;
+  background-position: 100% 100%;
+  mix-blend-mode: color-dodge;
+  opacity: 0;
+  transition: opacity 0.3s, background-position 0.6s ease;
+}
+[data-style='wrapped'] .ctile:hover .cimg {
+  box-shadow: 0 0 0 1.5px rgba(205, 245, 100, 0.7), 0 18px 46px rgba(155, 140, 255, 0.35);
+}
+[data-style='wrapped'] .ctile:hover .cimg::after {
+  opacity: 0.85;
+  background-position: 0% 0%;
+}
+[data-style='wrapped'] .badge-own {
+  background: rgba(10, 10, 12, 0.8);
+  border: 1px solid rgba(205, 245, 100, 0.6);
+  color: var(--w-lime);
+}
+[data-style='wrapped'] .ctile-name {
+  font-weight: 600;
+}
+
+/* top de cartas numerado, como el top 5 de artistas */
+.ranked {
+  counter-reset: rank;
+}
+.ranked .ctile {
+  counter-increment: rank;
+}
+[data-style='wrapped'] .ranked .ctile::before {
+  content: '#' counter(rank);
+  font-family: var(--w-display);
+  font-style: italic;
+  font-weight: 900;
+  font-stretch: 75%;
+  font-size: 30px;
+  line-height: 1;
+  color: var(--w-lime);
+  text-shadow: -1.5px 0 rgba(255, 107, 91, 0.8), 1.5px 0 rgba(155, 140, 255, 0.8);
+}
+
+/* ---------- modal ---------- */
+[data-style='wrapped'] .backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+[data-style='wrapped'] .modal {
+  background: #121215;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  overflow: auto;
+}
+[data-style='wrapped'] .modal::before {
+  content: '';
+  position: sticky;
+  top: 0;
+  display: block;
+  height: 3px;
+  margin-bottom: -3px;
+  background: var(--w-holo);
+  z-index: 3;
+}
+[data-style='wrapped'] .price-cell {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+[data-style='wrapped'] .price-cell .v {
+  font-family: var(--w-display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 19px;
+}
+[data-style='wrapped'] .rules {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+/* ---------- mazos ---------- */
+[data-style='wrapped'] .deck-art::after {
+  background: linear-gradient(transparent 30%, rgba(10, 10, 12, 0.9));
+}
+[data-style='wrapped'] .deck-tile strong {
+  font-family: var(--w-display);
+  font-style: italic;
+  font-weight: 900;
+  font-stretch: 78%;
+  text-transform: uppercase;
+  font-size: 20px !important;
+}
+[data-style='wrapped'] .zone-head {
+  color: var(--w-lime);
+}
+[data-style='wrapped'] .cost {
+  background: var(--w-ink);
+  border: 1px solid rgba(205, 245, 100, 0.5);
+  color: var(--w-lime);
+}
+
+/* ---------- login ---------- */
+[data-style='wrapped'] .auth h1 {
+  font-size: 64px;
+  margin-top: 22px;
+}
+[data-style='wrapped'] .auth .input {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+@media (max-width: 720px) {
+  [data-style='wrapped'] .page-title {
+    font-size: 44px;
+  }
+  [data-style='wrapped'] .hero {
+    padding: 26px;
+  }
+  [data-style='wrapped'] .hero .stat-value {
+    font-size: 56px;
+  }
+  [data-style='wrapped'] .detail h2 {
+    font-size: 28px;
+  }
+}
+
+/* logo en lima / tinta */
+[data-style='wrapped'] .brand-mark rect {
+  fill: var(--w-lime);
+}
+[data-style='wrapped'] .brand-mark path:first-of-type {
+  stroke: var(--w-ink);
+}
+[data-style='wrapped'] .brand-mark path:last-of-type {
+  fill: var(--w-ink);
+}

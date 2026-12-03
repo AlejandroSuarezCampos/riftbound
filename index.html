@@ -14,7 +14,10 @@
       try {
         var t = localStorage.getItem('riftvault:theme')
         if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t)
-      } catch (e) {}
+        document.documentElement.setAttribute('data-style', localStorage.getItem('riftvault:style') || 'wrapped')
+      } catch (e) {
+        document.documentElement.setAttribute('data-style', 'wrapped')
+      }
     </script>
   </head>
   <body>

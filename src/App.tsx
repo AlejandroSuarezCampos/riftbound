@@ -12,6 +12,18 @@ const Decks = lazy(() => import('./pages/Decks'))
 const DeckEditor = lazy(() => import('./pages/DeckEditor'))
 const Settings = lazy(() => import('./pages/Settings'))
 
+/** Fondo líquido iridiscente del estilo Wrapped (oculto en el estilo minimal) */
+function Aurora() {
+  return (
+    <div className="aurora" aria-hidden>
+      <span className="b1" />
+      <span className="b2" />
+      <span className="b3" />
+      <span className="b4" />
+    </div>
+  )
+}
+
 const LINKS = [
   { to: '/', label: 'Inicio', icon: 'home' as const, end: true },
   { to: '/cartas', label: 'Cartas', icon: 'cards' as const },
@@ -29,9 +41,10 @@ function Shell() {
       </div>
     )
   }
-  if (!user) return <Login />
+  if (!user) return <><Aurora /><Login /></>
   return (
     <>
+      <Aurora />
       <header className="nav">
         <div className="nav-inner">
           <NavLink to="/" className="brand">
