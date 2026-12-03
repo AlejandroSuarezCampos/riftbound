@@ -37,21 +37,18 @@ Riftvault es una PWA: abre la web en el móvil y elige **Añadir a pantalla de i
 2. **Settings → Secrets and variables → Actions → Variables**: crea `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` con los valores anteriores. La anon key está pensada para ser pública; la seguridad la dan las políticas RLS.
 3. Haz merge a `main`. El workflow `Deploy` compila y publica la web, y la vuelve a publicar **cada día** con el catálogo y los precios de Cardmarket actualizados.
 
-### 3. Precio mínimo por idioma (API de Cardmarket)
+### 3. Precio mínimo por idioma (API de Cardmarket, opcional)
 
-La guía de precios pública de Cardmarket solo trae el mínimo global, no el de cada idioma. Para el mínimo por idioma, la web consulta la API oficial de Cardmarket a través de una Edge Function de Supabase que guarda los resultados 24 h. Hasta que la configures, se usa el mínimo global y la web lo indica.
+La guía de precios pública de Cardmarket solo trae el mínimo global, no el de cada idioma. Sin la API, la web usa ese mínimo global (y siempre puedes poner un precio manual a cualquier copia).
 
-1. En Cardmarket: **Mi cuenta → Developer → crear una "Dedicated App"**. Te da *App token*, *App secret*, *Access token* y *Access token secret*.
-2. Con la [CLI de Supabase](https://supabase.com/docs/guides/cli):
+> A finales de 2026 Cardmarket **no acepta nuevas solicitudes de acceso a su API**. Si en el futuro las reabren, o ya tienes credenciales de una *Dedicated App*, se activa así:
 
-   ```bash
-   supabase login
-   supabase link --project-ref <tu-ref>
-   supabase secrets set MKM_APP_TOKEN=... MKM_APP_SECRET=... MKM_ACCESS_TOKEN=... MKM_ACCESS_SECRET=...
-   supabase functions deploy cardmarket-prices
-   ```
-
-3. En la web, **Ajustes → Precios** pasará a decir *"API de Cardmarket conectada"*.
+```bash
+supabase login
+supabase link --project-ref <tu-ref>
+supabase secrets set MKM_APP_TOKEN=... MKM_APP_SECRET=... MKM_ACCESS_TOKEN=... MKM_ACCESS_SECRET=...
+supabase functions deploy cardmarket-prices
+```
 
 ### Desarrollo local
 
