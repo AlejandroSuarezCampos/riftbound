@@ -17,6 +17,10 @@ Web para organizar tu colección de **Riftbound**, saber lo que vale (carta a ca
   - Importar y exportar en texto.
 - **Login** con email y contraseña, recuperación de contraseña y Google (opcional) mediante Supabase. Tus datos se sincronizan entre dispositivos.
 
+## App en el móvil
+
+Riftvault es una PWA: abre la web en el móvil y elige **Añadir a pantalla de inicio** (Safari → Compartir, o el menú de Chrome). Se abre a pantalla completa, con barra de pestañas, hojas que se cierran deslizando hacia abajo y funciona sin conexión con los últimos datos e imágenes vistos.
+
 ## Puesta en marcha
 
 ### 1. Supabase (login y base de datos, gratis)

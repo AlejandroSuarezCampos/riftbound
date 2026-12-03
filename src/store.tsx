@@ -56,6 +56,8 @@ export function applyTheme(t: UserSettings['theme'], style: UserSettings['style'
   if (t === 'system') root.removeAttribute('data-theme')
   else root.setAttribute('data-theme', t)
   root.setAttribute('data-style', style)
+  const dark = style === 'wrapped' || t === 'dark' || (t === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', style === 'wrapped' ? '#0a0a0c' : dark ? '#000000' : '#f5f5f7')
   try {
     localStorage.setItem(THEME_KEY, t)
     localStorage.setItem(STYLE_KEY, style)

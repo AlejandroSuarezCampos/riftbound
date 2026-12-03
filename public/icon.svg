@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="r" cx="420" cy="-40" r="90" gradientUnits="userSpaceOnUse" spreadMethod="repeat">
+      <stop offset="0" stop-color="#0a0a0c"/><stop offset=".15" stop-color="#0a0a0c"/>
+      <stop offset=".25" stop-color="#ff6b5b"/><stop offset=".32" stop-color="#ffe1d8"/><stop offset=".4" stop-color="#9b8cff"/>
+      <stop offset=".5" stop-color="#0a0a0c"/><stop offset=".66" stop-color="#0a0a0c"/>
+      <stop offset=".74" stop-color="#7ef0e6"/><stop offset=".82" stop-color="#cdf564"/><stop offset=".9" stop-color="#0a0a0c"/>
+    </radialGradient>
+    <filter id="w" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency=".006 .009" numOctaves="2" seed="7"/>
+      <feDisplacementMap in="SourceGraphic" scale="120" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <radialGradient id="fade" cx="256" cy="300" r="300" gradientUnits="userSpaceOnUse">
+      <stop offset=".35" stop-color="#0a0a0c" stop-opacity=".92"/><stop offset="1" stop-color="#0a0a0c" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="#0a0a0c"/>
+  <rect x="-60" y="-60" width="632" height="632" fill="url(#r)" filter="url(#w)" opacity=".9"/>
+  <rect width="512" height="512" fill="url(#fade)"/>
+  <path d="M256 112l104 144-104 144-104-144z" fill="#cdf564"/>
+  <path d="M256 186l52 70-52 70-52-70z" fill="#0a0a0c"/>
+  <path d="M256 222l26 34-26 34-26-34z" fill="#cdf564"/>
+</svg>

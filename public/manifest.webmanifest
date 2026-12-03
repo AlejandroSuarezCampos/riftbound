@@ -1,0 +1,21 @@
+{
+  "name": "Riftvault · Colección de Riftbound",
+  "short_name": "Riftvault",
+  "description": "Organiza tu colección de Riftbound, consulta precios de Cardmarket y gestiona tus mazos.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a0a0c",
+  "theme_color": "#0a0a0c",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Entrada rápida", "url": "./#/coleccion?tab=rapida", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Mis mazos", "url": "./#/mazos", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
+  ]
+}
