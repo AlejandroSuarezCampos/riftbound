@@ -103,3 +103,10 @@ end $$;
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
+
+-- Permisos de la API de datos. Los proyectos nuevos de Supabase no los conceden
+-- automáticamente; las políticas RLS de arriba limitan cada fila a su dueño.
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.profiles, public.collection_items, public.decks, public.value_snapshots to authenticated;
+grant select on public.price_cache to authenticated;
+grant all on public.price_cache to service_role;
