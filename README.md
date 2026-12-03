@@ -59,6 +59,14 @@ npm run dev
 npm run data                 # descarga de nuevo el catálogo y los precios a public/data
 ```
 
+## Riftvault Play (mesas multijugador, desactivado)
+
+Mesa virtual **manual** para jugar en salas privadas con amigos. Incluye lobby, tablero interactivo y sincronización en tiempo real a través de Supabase.
+
+No aplica las reglas del juego, y la información oculta solo la ve quien debe. Está **desactivada por defecto** (`VITE_ENABLE_TABLE=false`) y no ha sido aprobada por Riot Games.
+
+Arquitectura, configuración, pruebas y checklist de despliegue: [docs/riftvault-play.md](docs/riftvault-play.md).
+
 ## Datos
 
 - `scripts/build-data.mjs` une el catálogo público de **Cardmarket** (todas las cartas que se venden, promos incluidas, y su guía de precios diaria) con los datos de **TCGplayer** (vía tcgcsv.com: número, rareza, tipo, dominio, costes y texto) y las imágenes oficiales de **Riftcodex**.
