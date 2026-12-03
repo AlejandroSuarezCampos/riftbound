@@ -320,3 +320,9 @@ class LocalBackend implements Backend {
 }
 
 export const backend: Backend = url && key ? new SupabaseBackend(url, key) : new LocalBackend()
+
+/**
+ * Cliente de Supabase compartido (null en modo local). Lo usa el módulo de mesas (src/game) para
+ * sus RPC y canales Realtime, sin ampliar la interfaz Backend de la colección.
+ */
+export const supabaseClient: SupabaseClient | null = url && key ? (backend as SupabaseBackend).sb : null

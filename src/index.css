@@ -116,6 +116,9 @@ h3 {
   margin: 0;
   letter-spacing: -0.025em;
 }
+.show-sm {
+  display: none !important;
+}
 .muted {
   color: var(--text-2);
 }
@@ -1308,6 +1311,9 @@ table.tbl {
   }
   .hide-sm {
     display: none !important;
+  }
+  .show-sm {
+    display: inline-flex !important;
   }
   .filter-row {
     flex-wrap: nowrap;

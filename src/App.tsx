@@ -5,6 +5,7 @@ import { Trails, type Section } from './components/Trails'
 import { backend } from './lib/backend'
 import { haptic, useScrollFlag } from './lib/hooks'
 import Login from './pages/Login'
+import { PLAY_ENABLED } from './game/config'
 import { StoreProvider, useStore } from './store'
 
 const Home = lazy(() => import('./pages/Home'))
@@ -14,6 +15,8 @@ const Decks = lazy(() => import('./pages/Decks'))
 const DeckEditor = lazy(() => import('./pages/DeckEditor'))
 const Playmat = lazy(() => import('./pages/Playmat'))
 const Settings = lazy(() => import('./pages/Settings'))
+// Riftvault Play: módulo aislado, solo se descarga si VITE_ENABLE_TABLE=true
+const Play = PLAY_ENABLED ? lazy(() => import('./game')) : () => null
 
 /** Fondo líquido iridiscente del estilo Wrapped (oculto en el estilo minimal) */
 function Aurora() {
@@ -33,6 +36,7 @@ const LINKS = [
   { to: '/coleccion', label: 'Colección', icon: 'box' as const },
   { to: '/mazos', label: 'Mazos', icon: 'deck' as const },
 ]
+const NAV_LINKS = PLAY_ENABLED ? [...LINKS, { to: '/jugar', label: 'Jugar', icon: 'mat' as const, end: false }] : LINKS
 
 const SECTIONS: [RegExp, Section][] = [
   [/^\/cartas/, 'cards'],
@@ -49,6 +53,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/mazos\/.+/, 'Mazo'],
   [/^\/mazos/, 'Mazos'],
   [/^\/ajustes/, 'Ajustes'],
+  [/^\/jugar/, 'Jugar'],
 ]
 
 function Shell() {
@@ -92,7 +97,7 @@ function Shell() {
           </NavLink>
           <div className="nav-title" aria-hidden>{title}</div>
           <nav className="nav-links">
-            {LINKS.map((l) => (
+            {NAV_LINKS.map((l) => (
               <NavLink key={l.to} to={l.to} end={l.end} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
                 {l.label}
               </NavLink>
@@ -100,6 +105,11 @@ function Shell() {
           </nav>
           <div className="nav-right">
             {backend.mode === 'local' && <span className="chip warn hide-sm">Modo local</span>}
+            {PLAY_ENABLED && (
+              <NavLink to="/jugar" className="btn icon show-sm" aria-label="Jugar" title="Jugar">
+                <Icon name="mat" size={18} />
+              </NavLink>
+            )}
             <button className="avatar" onClick={() => nav('/ajustes')} title="Ajustes" aria-label="Ajustes">
               {(user.name || user.email)[0]?.toUpperCase()}
             </button>
@@ -119,6 +129,7 @@ function Shell() {
               <Route path="/mazos/:id" element={<DeckEditor />} />
               <Route path="/mazos/:id/tapete" element={<Playmat />} />
               <Route path="/ajustes" element={<Settings />} />
+              {PLAY_ENABLED && <Route path="/jugar/*" element={<Play />} />}
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>

@@ -1,0 +1,748 @@
+/* Riftvault Play: lobby y mesa. Usa las variables de color de la app (tema claro/oscuro y Wrapped). */
+
+:root {
+  --seat-0: var(--text-3);
+  --seat-1: #3b82f6;
+  --seat-2: #ef4444;
+  --seat-3: #22c55e;
+  --seat-4: #f59e0b;
+}
+
+/* ------------------------------------------------------------ inicio y lobby */
+.gp-home h3,
+.gp-seat b {
+  font-size: 17px;
+}
+.gp-code-input {
+  font-size: 24px !important;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.gp-code {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.gp-code-big {
+  font-size: 38px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
+}
+.gp-seats {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.gp-seats.n3,
+.gp-seats.n4 {
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+}
+.gp-seat {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-top: 4px solid var(--pc);
+}
+.gp-seat.empty {
+  opacity: 0.75;
+  border-style: dashed;
+}
+.gp-seat-n {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--pc);
+}
+.gp-legal {
+  margin-top: 28px;
+  max-width: 760px;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.gt-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--text-3);
+  flex: none;
+  display: inline-block;
+}
+.gt-dot.on {
+  background: var(--green);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 25%, transparent);
+}
+
+/* ------------------------------------------------------------ mesa a pantalla completa */
+.gt-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  --cw: clamp(44px, 5.6vw, 84px);
+  --cw-o: clamp(36px, 4.4vw, 70px);
+  --gap: 6px;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  overscroll-behavior: none;
+  padding-top: env(safe-area-inset-top);
+}
+.gt-overlay.center {
+  display: grid;
+  place-items: center;
+}
+.gt-overlay[data-players='3'],
+.gt-overlay[data-players='4'] {
+  --cw-o: clamp(26px, 2.6vw, 50px);
+}
+.gt-overlay.dragging,
+.gt-overlay.dragging * {
+  cursor: grabbing !important;
+}
+
+.gt-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--sep);
+  background: var(--nav);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  position: relative;
+  z-index: 5;
+}
+.gt-title {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  min-width: 0;
+}
+.gt-title b {
+  font-size: 15px;
+}
+.gt-conn {
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  color: var(--orange);
+  min-width: 16px;
+}
+.gt-conn .spinner {
+  width: 14px;
+  height: 14px;
+}
+.gt-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.gt-actions::-webkit-scrollbar {
+  display: none;
+}
+.gt-more-menu {
+  position: absolute;
+  right: 12px;
+  top: calc(100% + 6px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 16px;
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-lg);
+  min-width: 200px;
+}
+.gt-more-menu .btn {
+  justify-content: flex-start;
+}
+.gt-banner {
+  padding: 6px 12px;
+  text-align: center;
+  font-size: 13px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.gt-board {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px;
+  overflow: auto;
+}
+.gt-others {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(var(--n, 1), minmax(0, 1fr));
+}
+.gt-others.n2 {
+  --n: 2;
+}
+.gt-others.n3 {
+  --n: 3;
+}
+
+/* ------------------------------------------------------------ área de jugador */
+.gt-area {
+  --c: var(--cw);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--pc) 7%, var(--bg-elev));
+  border: 1px solid color-mix(in srgb, var(--pc) 35%, transparent);
+  min-width: 0;
+}
+.gt-area.flip {
+  --c: var(--cw-o);
+}
+.gt-area.flip .gt-rows {
+  flex-direction: column-reverse;
+}
+.gt-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.gt-zrow {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+}
+.gt-phead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.gt-pname {
+  font-weight: 700;
+  color: var(--pc);
+}
+.gt-phead .chip {
+  font-size: 11px;
+  padding: 1px 8px;
+}
+.gt-hand-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+.gt-mini-back {
+  width: 10px;
+  height: 14px;
+  border-radius: 2px;
+  background: linear-gradient(135deg, #2d2a5a, #6b3fa0);
+}
+.gt-score {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.gt-score b {
+  min-width: 22px;
+  text-align: center;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.gt-mini {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: none;
+  background: var(--fill);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+.gt-num {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ------------------------------------------------------------ zonas */
+.gt-zone {
+  position: relative;
+  border-radius: 10px;
+  background: var(--fill);
+  padding: 14px 4px 4px;
+  min-width: calc(var(--c) + 8px);
+  min-height: calc(var(--c) * 1.4 + 18px);
+  display: flex;
+  flex-direction: column;
+  transition: background 0.15s, box-shadow 0.15s;
+}
+.gt-zone.grow {
+  flex: 1;
+  min-width: 0;
+}
+.gt-zone.k-row:not(.grow) {
+  max-width: calc(var(--c) * 2.4);
+}
+.gt-zlabel {
+  position: absolute;
+  top: 2px;
+  left: 6px;
+  font-size: 9.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: calc(100% - 8px);
+  pointer-events: none;
+}
+.gt-zone.armed,
+.gt-hand.armed {
+  box-shadow: inset 0 0 0 2px var(--accent-soft);
+  cursor: copy;
+}
+.gt-overlay.dragging [data-drop] {
+  box-shadow: inset 0 0 0 2px var(--accent-soft);
+}
+.gt-overlay.dragging [data-drop]:hover {
+  background: var(--accent-soft);
+}
+.gt-row {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  min-height: calc(var(--c) * 1.4);
+  flex: 1;
+  padding: 2px;
+}
+.gt-more {
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.gt-field {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px;
+  --c: var(--cw);
+}
+.gt-slot {
+  min-height: calc(var(--c) * 1.4 + 22px);
+  background: color-mix(in srgb, var(--accent) 6%, var(--fill));
+  border: 1px dashed color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+/* ------------------------------------------------------------ cartas */
+.gt-card {
+  position: relative;
+  flex: none;
+  width: var(--c);
+  aspect-ratio: 63 / 88;
+  border-radius: calc(var(--c) * 0.06);
+  cursor: pointer;
+  transition: transform 0.18s cubic-bezier(0.3, 1.3, 0.5, 1), box-shadow 0.15s, margin 0.18s;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  outline: none;
+}
+.gt-card .cimg,
+.gt-card .gt-back,
+.gt-card .gt-ph {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  overflow: hidden;
+}
+.gt-card .cimg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+}
+.gt-card.land {
+  width: calc(var(--c) * 1.4);
+  aspect-ratio: 88 / 63;
+}
+.gt-card.tapped {
+  transform: rotate(90deg);
+  margin: 0 calc(var(--c) * 0.2);
+}
+.gt-card.land.tapped {
+  margin: calc(var(--c) * 0.2) 0;
+}
+.gt-card.attached {
+  margin-left: calc(var(--c) * -0.72);
+  z-index: 0;
+}
+.gt-card.sel {
+  box-shadow: 0 0 0 3px var(--accent), 0 6px 18px rgba(0, 0, 0, 0.3);
+  z-index: 2;
+}
+.gt-card:focus-visible {
+  box-shadow: 0 0 0 3px var(--accent-soft), 0 0 0 1px var(--accent);
+}
+.gt-slot .gt-card,
+.gt-field .gt-card {
+  box-shadow: 0 0 0 2px var(--pc), 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+.gt-slot .gt-card.sel {
+  box-shadow: 0 0 0 3px var(--accent), 0 6px 18px rgba(0, 0, 0, 0.3);
+}
+.gt-card.big {
+  --c: clamp(58px, 7vw, 96px);
+}
+@media (hover: hover) {
+  .gt-card.big:hover {
+    transform: translateY(-8px);
+  }
+}
+.gt-back {
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.18) 0 14%, transparent 15%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.06) 0 4px, transparent 4px 8px),
+    linear-gradient(135deg, #24214d, #5b3596);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+.gt-ph {
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  font-size: 9px;
+  text-align: center;
+  background: var(--bg-sunken);
+  word-break: break-all;
+}
+.gt-card:not(.land) .cimg.landscape img {
+  object-fit: contain;
+}
+.gt-hidden-mark {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(10, 10, 20, 0.45);
+  color: white;
+  border-radius: inherit;
+}
+.gt-counters {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: flex;
+  gap: 2px;
+}
+.gt-counters b {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: white;
+  font-size: 11px;
+  display: grid;
+  place-items: center;
+}
+
+.gt-pile {
+  position: relative;
+  width: var(--c);
+  aspect-ratio: 63 / 88;
+  border: none;
+  padding: 0;
+  border-radius: calc(var(--c) * 0.06);
+  background: transparent;
+  cursor: pointer;
+  color: inherit;
+  margin: auto;
+}
+.gt-pile.empty {
+  border: 1px dashed var(--fill-strong);
+}
+.gt-pile .cimg,
+.gt-pile .gt-back,
+.gt-pile .gt-ph {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  overflow: hidden;
+}
+.gt-pile .cimg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.gt-pile-n {
+  position: absolute;
+  bottom: 3px;
+  right: 3px;
+  min-width: 20px;
+  padding: 1px 5px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.72);
+  color: white;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* ------------------------------------------------------------ mano */
+.gt-hand {
+  position: relative;
+  padding: 16px 10px calc(8px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--sep);
+  background: var(--nav);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  --c: clamp(58px, 7vw, 96px);
+}
+.gt-hand .gt-row {
+  min-height: calc(var(--c) * 1.4 + 8px);
+  padding-top: 8px;
+}
+
+.gt-hand.empty .gt-row {
+  min-height: 28px;
+  padding-top: 2px;
+}
+
+/* ------------------------------------------------------------ arrastre y vista previa */
+.gt-ghost {
+  position: fixed;
+  z-index: 300;
+  width: 74px;
+  transform: translate(-50%, -60%) rotate(-4deg);
+  pointer-events: none;
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.45));
+  aspect-ratio: 63 / 88;
+}
+.gt-ghost .cimg,
+.gt-ghost .gt-back {
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.gt-ghost .cimg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.gt-ghost-n {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  background: var(--accent);
+  color: white;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 7px;
+}
+.gt-hover {
+  position: fixed;
+  right: 16px;
+  top: 64px;
+  width: 250px;
+  z-index: 20;
+  pointer-events: none;
+  filter: drop-shadow(0 20px 40px rgba(0, 0, 0, 0.45));
+}
+.gt-hover .cimg img {
+  width: 100%;
+  border-radius: 12px;
+  display: block;
+}
+@media (hover: none), (max-width: 900px) {
+  .gt-hover {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------ menús */
+.gt-menu .gt-mhead {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 14px;
+  align-items: start;
+  margin-bottom: 8px;
+}
+.gt-mimg .cimg img {
+  width: 100%;
+  border-radius: 8px;
+  display: block;
+}
+.gt-mimg .gt-back {
+  width: 100%;
+  aspect-ratio: 63 / 88;
+  border-radius: 8px;
+}
+.gt-mtext {
+  white-space: pre-line;
+  color: var(--text-2);
+  max-height: 140px;
+  overflow: auto;
+}
+.gt-msec {
+  margin-top: 12px;
+}
+.gt-mtitle {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-3);
+  margin-bottom: 6px;
+}
+.gt-mbtns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.gt-viewer {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
+  max-height: 46vh;
+  overflow: auto;
+  padding: 4px;
+}
+.gt-vcard {
+  border-radius: 6px;
+  cursor: pointer;
+  aspect-ratio: 63 / 88;
+}
+.gt-vcard .cimg,
+.gt-vcard .gt-back {
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.gt-vcard .cimg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.gt-vcard.sel {
+  box-shadow: 0 0 0 3px var(--accent);
+}
+.gt-log {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  max-height: 60vh;
+  overflow: auto;
+  font-size: 14px;
+}
+.gt-log li {
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  gap: 8px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--sep);
+}
+.gt-log li.undone span:nth-child(2) {
+  text-decoration: line-through;
+  color: var(--text-3);
+}
+.gt-logv,
+.gt-log time {
+  color: var(--text-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------------------ móvil */
+@media (max-width: 720px) {
+  .gt-overlay {
+    --cw: clamp(34px, 9.4vw, 52px);
+    --cw-o: clamp(22px, 6.4vw, 36px);
+  }
+  .gt-overlay[data-players='3'],
+  .gt-overlay[data-players='4'] {
+    --cw-o: clamp(16px, 4.2vw, 26px);
+  }
+  .gt-top {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+  .gt-title span {
+    display: none;
+  }
+  .gt-title b {
+    white-space: nowrap;
+    font-size: 13px;
+  }
+  .gt-top .btn.sm {
+    min-height: 32px;
+    padding: 5px 10px;
+    font-size: 13px;
+  }
+  .gt-top .btn.icon {
+    width: 34px;
+    height: 34px;
+  }
+  .gt-hand .small {
+    font-size: 12px;
+  }
+  .gt-board {
+    padding: 6px;
+    gap: 6px;
+  }
+  .gt-zlabel {
+    font-size: 8px;
+  }
+  .gt-zone {
+    padding-top: 11px;
+    border-radius: 8px;
+  }
+  .gt-field {
+    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  }
+  .gt-hand {
+    --c: clamp(54px, 15vw, 76px);
+  }
+  .gt-area.compact .gt-phead .chip {
+    display: none;
+  }
+  .gt-others.n2,
+  .gt-others.n3 {
+    grid-template-columns: 1fr;
+  }
+  .gt-menu .gt-mhead {
+    grid-template-columns: 96px 1fr;
+  }
+  .gp-code-big {
+    font-size: 30px;
+  }
+  .gp-seats {
+    grid-template-columns: 1fr;
+  }
+}

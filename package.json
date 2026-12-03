@@ -7,6 +7,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
+    "test": "vitest run src",
+    "test:play": "vitest run tests/play",
+    "test:e2e": "node tests/e2e/play.e2e.cjs",
     "preview": "vite preview",
     "data": "node scripts/build-data.mjs",
     "data:prices": "node scripts/build-data.mjs --prices"
