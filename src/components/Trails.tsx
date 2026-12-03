@@ -36,27 +36,22 @@ function Swirl({ palette, seed, cx, cy, period, scale, w, h }: {
   h: number
 }) {
   const id = useId().replace(/:/g, '')
-  const [a, b, c, d] = palette.bands
+  const [a, b, c] = palette.bands
   const ink = '#0a0a0c'
   return (
     <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="xMidYMid slice" width="100%" height="100%" aria-hidden>
       <defs>
         <radialGradient id={`g${id}`} gradientUnits="userSpaceOnUse" cx={cx * w} cy={cy * h} r={period} spreadMethod="repeat">
           <stop offset="0" stopColor={ink} />
-          <stop offset="0.12" stopColor={ink} />
-          <stop offset="0.2" stopColor={a} />
-          <stop offset="0.26" stopColor={b} />
-          <stop offset="0.33" stopColor={c} />
-          <stop offset="0.42" stopColor={ink} />
-          <stop offset="0.6" stopColor={ink} />
-          <stop offset="0.68" stopColor={d} />
-          <stop offset="0.74" stopColor={b} />
-          <stop offset="0.82" stopColor={a} />
-          <stop offset="0.9" stopColor={ink} />
+          <stop offset="0.5" stopColor={ink} />
+          <stop offset="0.62" stopColor={a} />
+          <stop offset="0.72" stopColor={b} />
+          <stop offset="0.8" stopColor={c} />
+          <stop offset="0.92" stopColor={ink} />
           <stop offset="1" stopColor={ink} />
         </radialGradient>
         <filter id={`f${id}`} x="-20%" y="-20%" width="140%" height="140%" colorInterpolationFilters="sRGB">
-          <feTurbulence type="fractalNoise" baseFrequency="0.0045 0.007" numOctaves="2" seed={seed} result="noise" />
+          <feTurbulence type="fractalNoise" baseFrequency="0.003 0.005" numOctaves="2" seed={seed} result="noise" />
           <feDisplacementMap in="SourceGraphic" in2="noise" scale={scale} xChannelSelector="R" yChannelSelector="G" result="warp" />
           <feGaussianBlur in="warp" stdDeviation="1.4" />
         </filter>
@@ -71,10 +66,10 @@ export const Trails = memo(function Trails({ section }: { section: Section }) {
   return (
     <div className="trails" data-section={section} aria-hidden>
       <div className="trail-top">
-        <Swirl palette={p} seed={p.seedTop} cx={p.cx} cy={-0.35} period={120} scale={230} w={900} h={360} />
+        <Swirl palette={p} seed={p.seedTop} cx={p.cx} cy={-0.6} period={300} scale={140} w={900} h={360} />
       </div>
       <div className="trail-corner">
-        <Swirl palette={p} seed={p.seedBottom} cx={1.05} cy={1.1} period={70} scale={150} w={420} h={300} />
+        <Swirl palette={p} seed={p.seedBottom} cx={1.05} cy={1.15} period={190} scale={90} w={420} h={300} />
       </div>
     </div>
   )
