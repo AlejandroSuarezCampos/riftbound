@@ -520,3 +520,82 @@
 [data-style='wrapped'] .brand-mark path:last-of-type {
   fill: var(--w-ink);
 }
+
+/* ---------- Estelas por sección ---------- */
+.trails {
+  display: none;
+}
+[data-style='wrapped'] .trails {
+  display: block;
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+[data-style='wrapped'] .trail-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 300px;
+  opacity: 0.6;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.75) 25%, transparent 88%);
+  mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.75) 25%, transparent 88%);
+  animation: trail-in 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both, trail-drift 18s ease-in-out infinite alternate;
+  transform-origin: 30% 0;
+}
+[data-style='wrapped'] .trail-corner {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  width: min(420px, 62vw);
+  height: min(300px, 34vh);
+  opacity: 0.5;
+  -webkit-mask-image: radial-gradient(120% 120% at 100% 100%, #000 30%, transparent 72%);
+  mask-image: radial-gradient(120% 120% at 100% 100%, #000 30%, transparent 72%);
+  animation: trail-in 1.1s 0.15s cubic-bezier(0.2, 0.7, 0.2, 1) both, trail-drift 22s -6s ease-in-out infinite alternate;
+  transform-origin: 100% 100%;
+}
+@keyframes trail-in {
+  from {
+    opacity: 0;
+    filter: blur(14px);
+  }
+}
+@keyframes trail-drift {
+  to {
+    transform: scale(1.08) rotate(-1.5deg) translateX(-12px);
+  }
+}
+[data-style='wrapped'] {
+  --w-sec: var(--w-coral);
+}
+[data-style='wrapped'][data-section='cards'] {
+  --w-sec: var(--w-lime);
+}
+[data-style='wrapped'][data-section='collection'] {
+  --w-sec: var(--w-lilac);
+}
+[data-style='wrapped'][data-section='decks'] {
+  --w-sec: var(--w-cyan);
+}
+[data-style='wrapped'] .page-sub {
+  color: color-mix(in srgb, var(--w-sec) 70%, #fff);
+}
+@media (max-width: 720px) {
+  [data-style='wrapped'] .trail-top {
+    height: 210px;
+    opacity: 0.5;
+  }
+  [data-style='wrapped'] .trail-corner {
+    height: 26vh;
+    opacity: 0.4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-style='wrapped'] .trail-top,
+  [data-style='wrapped'] .trail-corner {
+    animation: none;
+  }
+}

@@ -68,7 +68,7 @@ export default function Home() {
           <h1 className="page-title">{hello}, {user?.name}</h1>
           <div className="page-sub">Precios de Cardmarket del {new Date(cat.pricesUpdatedAt).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}</div>
         </div>
-        <Link className="btn primary" to="/coleccion?tab=rapida"><Icon name="bolt" size={16} /> Entrada rápida</Link>
+        <Link className="btn primary home-actions" to="/coleccion?tab=rapida"><Icon name="bolt" size={16} /> Entrada rápida</Link>
       </div>
 
       <div className="hero">
@@ -94,7 +94,7 @@ export default function Home() {
         </div>
       </div>
 
-      <div className="grid-4 section" style={{ marginTop: 16 }}>
+      <div className="grid-4 section stats-row hscroll-sm" style={{ marginTop: 16 }}>
         <div className="card"><div className="stat-label">Copias</div><div className="stat-value">{stats.copies.toLocaleString('es-ES')}</div><div className="stat-foot">{stats.foils} foil</div></div>
         <div className="card"><div className="stat-label">Cartas distintas</div><div className="stat-value">{stats.unique.toLocaleString('es-ES')}</div><div className="stat-foot">de {cat.cards.length.toLocaleString('es-ES')} existentes</div></div>
         <div className="card"><div className="stat-label">Mazos</div><div className="stat-value">{decks.length}</div><div className="stat-foot"><Link to="/mazos">Ver mazos</Link></div></div>
@@ -134,7 +134,7 @@ export default function Home() {
               Tus cartas más valiosas
               <Link className="small" to="/coleccion?sort=priceDesc">Ver todas</Link>
             </div>
-            <div className="cgrid ranked">
+            <div className="cgrid ranked hscroll-sm">
               {stats.top.map((r, i) => (
                 <button className="ctile" key={i} onClick={() => setOpen(r.card)}>
                   <CardImage card={r.card}>
@@ -156,7 +156,7 @@ export default function Home() {
 
       <div className="section">
         <div className="section-title">Progreso por expansión <span className="small muted">cartas base, sin variantes</span></div>
-        <div className="grid-3">
+        <div className="grid-3 progress-row hscroll-sm">
           {completion.map(({ s, have, total }) => (
             <Link key={s.code} className="card" to={`/cartas?set=${s.code}`} style={{ color: 'inherit', textDecoration: 'none' }}>
               <div className="row">

@@ -66,7 +66,7 @@ export function CardDetail({ card, onClose }: { card: Card; onClose: () => void 
         </div>
 
         <div className="stack" style={{ gap: 18, minWidth: 0 }}>
-          <div>
+          <div className="detail-head">
             <div className="row wrap" style={{ gap: 6, marginBottom: 8 }}>
               <span className="chip accent">{set?.name ?? card.set}</span>
               {card.num && <span className="chip">#{card.num}</span>}
@@ -148,7 +148,7 @@ export function CardDetail({ card, onClose }: { card: Card; onClose: () => void 
             )}
           </div>
 
-          <div className="card" style={{ background: 'var(--bg-sunken)', boxShadow: 'none' }}>
+          <div className="card add-card" style={{ background: 'var(--bg-sunken)', boxShadow: 'none' }}>
             <div className="row" style={{ marginBottom: 12 }}>
               <strong>Añadir a mi colección</strong>
               <span className="spacer" />

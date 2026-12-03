@@ -55,7 +55,7 @@ export default function Catalog() {
             {cards.length.toLocaleString('es-ES')} cartas · tienes {totals.ownedN.toLocaleString('es-ES')}
           </div>
         </div>
-        <Segmented value={view} onChange={setView} options={[{ value: 'grid', label: 'Grande' }, { value: 'compact', label: 'Compacta' }]} />
+        <Segmented<'grid' | 'compact'> value={view} onChange={setView} options={[{ value: 'grid', label: 'Grande' }, { value: 'compact', label: 'Compacta' }]} />
       </div>
 
       <div className="grid-3 stats-compact" style={{ marginBottom: 22 }}>

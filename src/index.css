@@ -1241,47 +1241,6 @@ table.tbl {
   }
 }
 @media (max-width: 720px) {
-  body {
-    padding-bottom: 76px;
-  }
-  .nav-links {
-    display: none;
-  }
-  .nav-inner {
-    padding: 0 16px;
-  }
-  .brand {
-    flex: 1;
-  }
-  .tabbar {
-    display: flex;
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    z-index: 40;
-    background: var(--nav);
-    backdrop-filter: saturate(180%) blur(20px);
-    -webkit-backdrop-filter: saturate(180%) blur(20px);
-    border-top: 1px solid var(--sep);
-    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
-  }
-  .tabbar a {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
-    font-size: 10px;
-    font-weight: 500;
-    color: var(--text-3);
-  }
-  .tabbar a:hover {
-    text-decoration: none;
-  }
-  .tabbar a.active {
-    color: var(--accent);
-  }
   .page {
     padding: 22px 16px 40px;
   }

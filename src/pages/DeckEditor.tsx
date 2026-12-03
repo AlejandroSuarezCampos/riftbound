@@ -4,7 +4,8 @@ import { CardDetail } from '../components/CardDetail'
 import { CardFilters, EMPTY_FILTER, useFiltered, type FilterState } from '../components/CardFilters'
 import { CardGrid } from '../components/CardGrid'
 import { Columns, HBars } from '../components/charts'
-import { CardImage, Domains, Empty, Icon, Modal, Switch } from '../components/ui'
+import { CardImage, Domains, Empty, Icon, Modal, Segmented, Switch } from '../components/ui'
+import { haptic, useIsMobile } from '../lib/hooks'
 import type { Catalog } from '../lib/catalog'
 import { DOMAINS, DOMAIN_COLOR, DOMAIN_ES, TYPE_ES, eur } from '../lib/constants'
 import { download } from '../lib/csv'
@@ -86,6 +87,9 @@ function Editor({ initial }: { initial: Deck }) {
   const [open, setOpen] = useState<Card | null>(null)
   const [showText, setShowText] = useState<'export' | 'import' | null>(null)
   const [text, setText] = useState('')
+  const mobile = useIsMobile()
+  const [mtab, setMtab] = useState<'deck' | 'add' | 'stats'>('deck')
+  const show = (t: 'deck' | 'add' | 'stats') => (mobile && mtab !== t ? { display: 'none' } : undefined)
   const first = useRef(true)
 
   // autoguardado
@@ -237,7 +241,7 @@ function Editor({ initial }: { initial: Deck }) {
             aria-label="Descripción"
           />
         </div>
-        <div className="row wrap">
+        <div className="row wrap deck-actions">
           <span className="small muted">{saved ? 'Guardado' : 'Guardando…'}</span>
           <button className="btn" onClick={() => { setText(exportText(cat, deck)); setShowText('export') }}><Icon name="copy" size={15} /> Exportar</button>
           <button className="btn" onClick={() => { setText(''); setShowText('import') }}><Icon name="upload" size={15} /> Importar</button>
@@ -254,17 +258,44 @@ function Editor({ initial }: { initial: Deck }) {
         </div>
       </div>
 
+      {mobile && (
+        <div className="deck-tabs">
+          <Segmented<'deck' | 'add' | 'stats'>
+            value={mtab}
+            onChange={(t) => {
+              setMtab(t)
+              window.scrollTo({ top: 0 })
+            }}
+            options={[
+              { value: 'deck', label: `Mazo · ${mainCount(deck)}` },
+              { value: 'add', label: 'Añadir' },
+              { value: 'stats', label: 'Stats' },
+            ]}
+          />
+        </div>
+      )}
+      {mobile && mtab === 'add' && (
+        <button className="deck-status chip-btn" onClick={() => setMtab('deck')} style={{ border: '1px solid var(--sep)', cursor: 'pointer' }}>
+          <span className={`chip ${mainCount(deck) >= LIMITS.main ? 'ok' : ''}`}>{mainCount(deck)}/{LIMITS.main}</span>
+          <span className={`chip ${count(deck, 'rune') === LIMITS.rune ? 'ok' : ''}`}>Runas {count(deck, 'rune')}/{LIMITS.rune}</span>
+          <span className={`chip ${count(deck, 'battlefield') === LIMITS.battlefield ? 'ok' : ''}`}>Campos {count(deck, 'battlefield')}/{LIMITS.battlefield}</span>
+        </button>
+      )}
+
       <div className="deck-layout">
-        <div>
+        <div style={show('add')}>
           <CardFilters value={f} onChange={setF} showOwned={false} compact />
           <div className="row wrap" style={{ marginBottom: 16, gap: 18 }}>
             <label className="row small"><Switch on={uniqueOnly} onChange={setUniqueOnly} /> Una impresión por carta</label>
             {legend && <label className="row small"><Switch on={identityOnly} onChange={setIdentityOnly} /> Solo mi identidad ({legend.domains?.map((d) => DOMAIN_ES[d]).join(' + ')})</label>}
-            <span className="small muted">Clic para añadir · leyendas se fijan como leyenda</span>
+            <span className="small muted">{mobile ? 'Toca para añadir · ⓘ para ver la carta' : 'Clic para añadir · leyendas se fijan como leyenda'}</span>
           </div>
           <CardGrid
             cards={cards}
-            onOpen={(c) => addCard(c)}
+            onOpen={(c) => {
+              haptic()
+              addCard(c)
+            }}
             compact
             badge={(c) => {
               const n = inDeck.get(c.name)
@@ -273,7 +304,7 @@ function Editor({ initial }: { initial: Deck }) {
                   {n ? <span className="add-badge">{n}</span> : null}
                   <button
                     className="btn icon sm"
-                    style={{ position: 'absolute', top: 6, left: 6, width: 26, height: 26, background: 'rgba(0,0,0,.55)', color: 'white' }}
+                    style={{ position: 'absolute', top: 4, left: 4, width: 28, height: 28, minHeight: 0, background: 'rgba(0,0,0,.6)', color: 'white', border: 'none' }}
                     onClick={(e) => {
                       e.stopPropagation()
                       setOpen(c)
@@ -288,14 +319,14 @@ function Editor({ initial }: { initial: Deck }) {
           />
         </div>
 
-        <aside className="deck-side">
-          <div className="card flush">
+        <aside className="deck-side" style={mobile && mtab === 'add' ? { display: 'none' } : undefined}>
+          <div className="card flush" style={show('deck')}>
             <Slot title="Leyenda" card={legend} onClear={() => update({ legend: null })} onOpen={setOpen} hint="Haz clic en una leyenda del catálogo" />
             <div style={{ height: 1, background: 'var(--sep)' }} />
             <Slot title="Campeón elegido" card={champion} onClear={() => update({ champion: null })} onOpen={setOpen} hint="Añade una unidad campeona de tu leyenda" />
           </div>
 
-          <div className="card" style={{ padding: 16 }}>
+          <div className="card" style={{ padding: 16, ...show('deck') }}>
             {errors.length === 0 ? (
               <div className="row"><span className="chip ok"><Icon name="check" size={13} /> Mazo legal</span><span className="small muted">Cumple las reglas de construcción</span></div>
             ) : (
@@ -310,7 +341,7 @@ function Editor({ initial }: { initial: Deck }) {
             )}
           </div>
 
-          <div className="card flush">
+          <div className="card flush" style={show('deck')}>
             {zones.map((z) => {
               const lines = deck.cards
                 .filter((x) => x.zone === z)
@@ -360,7 +391,7 @@ function Editor({ initial }: { initial: Deck }) {
             })}
           </div>
 
-          <div className="card">
+          <div className="card" style={show('deck')}>
             <div className="grid-2" style={{ gap: 12 }}>
               <div><div className="stat-label">Precio del mazo</div><div className="stat-value" style={{ fontSize: 22 }}>{eur(eco.total)}</div></div>
               <div><div className="stat-label">Te falta</div><div className={`stat-value ${eco.missingQty ? 'neg' : 'pos'}`} style={{ fontSize: 22 }}>{eco.missingQty ? eur(eco.missingCost) : 'Nada'}</div></div>
@@ -392,7 +423,7 @@ function Editor({ initial }: { initial: Deck }) {
             )}
           </div>
 
-          <div className="card">
+          <div className="card" style={show('stats')}>
             <div className="stat-label" style={{ marginBottom: 6 }}>Curva de energía</div>
             <Columns data={stats.curve.map((v, i) => ({ label: i === 7 ? '7+' : String(i), value: v }))} />
             <div className="stat-label" style={{ margin: '14px 0 6px' }}>Dominios</div>

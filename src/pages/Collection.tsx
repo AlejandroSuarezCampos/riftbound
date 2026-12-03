@@ -1,7 +1,8 @@
 import { useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { CardDetail, ItemEditor } from '../components/CardDetail'
-import { CardImage, Empty, Icon, SearchInput, Segmented, Switch, useIncremental } from '../components/ui'
+import { CardImage, Empty, FilterSheet, Icon, SearchInput, Segmented, Switch, useIncremental } from '../components/ui'
+import { haptic, useIsMobile } from '../lib/hooks'
 import { cardLabel, normalize, sortByNumber, thumb } from '../lib/catalog'
 import { CONDITIONS, LANGUAGES, SET_KIND_ES, eur, langFlag } from '../lib/constants'
 import { download, parseCsv, toCsv } from '../lib/csv'
@@ -58,6 +59,8 @@ function ItemList({ initialSort }: { initialSort: SortKey }) {
   const [editing, setEditing] = useState<string | null>(null)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [moveTo, setMoveTo] = useState('')
+  const [selecting, setSelecting] = useState(false)
+  const mobile = useIsMobile()
 
   const locations = useMemo(() => [...new Set(items.map((i) => i.location).filter(Boolean))].sort(), [items])
   const setsInUse = useMemo(() => cat.sets.filter((s) => items.some((i) => cat.byId.get(i.card_id)?.set === s.code)), [cat, items])
@@ -126,7 +129,7 @@ function ItemList({ initialSort }: { initialSort: SortKey }) {
   const renderRow = ({ i, c, p }: (typeof rows)[number]) => (
     <div key={i.id}>
       <div className="list-row">
-        <input type="checkbox" checked={selected.has(i.id)} onChange={() => toggle(i.id)} aria-label="Seleccionar" />
+        {(!mobile || selecting) && <input type="checkbox" className="check" checked={selected.has(i.id)} onChange={() => toggle(i.id)} aria-label="Seleccionar" />}
         <div className="thumb clickable" onClick={() => setOpen(c)} style={{ cursor: 'pointer' }}>
           {thumb(c) && <img src={thumb(c)} alt="" loading="lazy" referrerPolicy="no-referrer" />}
         </div>
@@ -158,30 +161,84 @@ function ItemList({ initialSort }: { initialSort: SortKey }) {
     </div>
   )
 
+  const full = mobile ? undefined : { width: 'auto' as const }
+  const setSel = (
+    <select className="select" style={full} value={set} onChange={(e) => setSet(e.target.value)} aria-label="Colección">
+      <option value="">Todas las colecciones</option>
+      {setsInUse.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}
+    </select>
+  )
+  const langSel = (
+    <select className="select" style={full} value={lang} onChange={(e) => setLang(e.target.value)} aria-label="Idioma">
+      <option value="">Todos los idiomas</option>
+      {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
+    </select>
+  )
+  const locSel = locations.length > 0 && (
+    <select className="select" style={full} value={loc} onChange={(e) => setLoc(e.target.value)} aria-label="Ubicación">
+      <option value="">Todas las ubicaciones</option>
+      {locations.map((l) => <option key={l} value={l}>{l}</option>)}
+    </select>
+  )
+  const foilSel = (
+    <select className="select" style={full} value={foil} onChange={(e) => setFoil(e.target.value as typeof foil)} aria-label="Acabado">
+      <option value="">Foil y normal</option>
+      <option value="foil">Solo foil</option>
+      <option value="normal">Solo normal</option>
+    </select>
+  )
+  const groupSel = (
+    <select className={`select ${mobile ? '' : 'sm'}`} style={full} value={group} onChange={(e) => setGroup(e.target.value as typeof group)} aria-label="Agrupar">
+      <option value="none">Sin agrupar</option>
+      <option value="set">Agrupar por colección</option>
+      <option value="location">Agrupar por ubicación</option>
+    </select>
+  )
+  const sortSel = (
+    <select className={`select ${mobile ? '' : 'sm'}`} style={full} value={sort} onChange={(e) => setSort(e.target.value as SortKey)} aria-label="Ordenar">
+      <option value="priceDesc">Precio unitario ↓</option>
+      <option value="totalDesc">Valor total ↓</option>
+      <option value="set">Colección y número</option>
+      <option value="name">Nombre</option>
+      <option value="recent">Añadidas recientemente</option>
+    </select>
+  )
+  const activeFilters = [set, lang, loc, foil].filter(Boolean).length + (group !== 'none' ? 1 : 0)
+
   return (
     <>
-      <div className="toolbar">
-        <SearchInput value={q} onChange={setQ} placeholder="Buscar en tu colección" />
-        <select className="select" style={{ width: 'auto' }} value={set} onChange={(e) => setSet(e.target.value)} aria-label="Colección">
-          <option value="">Todas las colecciones</option>
-          {setsInUse.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}
-        </select>
-        <select className="select" style={{ width: 'auto' }} value={lang} onChange={(e) => setLang(e.target.value)} aria-label="Idioma">
-          <option value="">Todos los idiomas</option>
-          {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
-        </select>
-        {locations.length > 0 && (
-          <select className="select" style={{ width: 'auto' }} value={loc} onChange={(e) => setLoc(e.target.value)} aria-label="Ubicación">
-            <option value="">Todas las ubicaciones</option>
-            {locations.map((l) => <option key={l} value={l}>{l}</option>)}
-          </select>
-        )}
-        <select className="select" style={{ width: 'auto' }} value={foil} onChange={(e) => setFoil(e.target.value as typeof foil)} aria-label="Acabado">
-          <option value="">Foil y normal</option>
-          <option value="foil">Solo foil</option>
-          <option value="normal">Solo normal</option>
-        </select>
-      </div>
+      {mobile ? (
+        <div className="sticky-bar">
+          <SearchInput value={q} onChange={setQ} placeholder="Buscar en tu colección" />
+          <FilterSheet
+            count={activeFilters}
+            onReset={() => {
+              setSet('')
+              setLang('')
+              setLoc('')
+              setFoil('')
+              setGroup('none')
+            }}
+          >
+            <label className="field"><span>Colección</span>{setSel}</label>
+            <div className="grid-2" style={{ gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <label className="field"><span>Idioma</span>{langSel}</label>
+              <label className="field"><span>Acabado</span>{foilSel}</label>
+            </div>
+            {locSel && <label className="field"><span>Ubicación</span>{locSel}</label>}
+            <label className="field"><span>Agrupar</span>{groupSel}</label>
+            <label className="field"><span>Ordenar por</span>{sortSel}</label>
+          </FilterSheet>
+        </div>
+      ) : (
+        <div className="toolbar">
+          <SearchInput value={q} onChange={setQ} placeholder="Buscar en tu colección" />
+          {setSel}
+          {langSel}
+          {locSel}
+          {foilSel}
+        </div>
+      )}
       <div className="row wrap" style={{ marginBottom: 14 }}>
         <span className="muted small">
           <b className="num" style={{ color: 'var(--text)' }}>{totals.qty.toLocaleString('es-ES')}</b> copias ·{' '}
@@ -189,27 +246,31 @@ function ItemList({ initialSort }: { initialSort: SortKey }) {
         </span>
         {settings.priceMode === 'langMin' && langStatus.configured && (
           <button className="btn ghost sm" onClick={() => refreshLangPrices(true)} disabled={langStatus.loading}>
-            <Icon name="refresh" size={14} /> {langStatus.loading ? 'Actualizando…' : 'Actualizar precios por idioma'}
+            <Icon name="refresh" size={14} /> {langStatus.loading ? 'Actualizando…' : mobile ? 'Precios' : 'Actualizar precios por idioma'}
           </button>
         )}
         {langStatus.pending > 0 && <span className="small muted">{langStatus.pending} precios pendientes</span>}
         <span className="spacer" />
-        <select className="select sm" style={{ width: 'auto' }} value={group} onChange={(e) => setGroup(e.target.value as typeof group)} aria-label="Agrupar">
-          <option value="none">Sin agrupar</option>
-          <option value="set">Agrupar por colección</option>
-          <option value="location">Agrupar por ubicación</option>
-        </select>
-        <select className="select sm" style={{ width: 'auto' }} value={sort} onChange={(e) => setSort(e.target.value as SortKey)} aria-label="Ordenar">
-          <option value="priceDesc">Precio unitario ↓</option>
-          <option value="totalDesc">Valor total ↓</option>
-          <option value="set">Colección y número</option>
-          <option value="name">Nombre</option>
-          <option value="recent">Añadidas recientemente</option>
-        </select>
+        {mobile ? (
+          <button
+            className="btn ghost sm"
+            onClick={() => {
+              setSelecting((v) => !v)
+              setSelected(new Set())
+            }}
+          >
+            {selecting ? 'Listo' : 'Seleccionar'}
+          </button>
+        ) : (
+          <>
+            {groupSel}
+            {sortSel}
+          </>
+        )}
       </div>
 
       {selected.size > 0 && (
-        <div className="card row wrap" style={{ marginBottom: 14, padding: '12px 16px' }}>
+        <div className="card row wrap selection-bar" style={{ marginBottom: 14, padding: '12px 16px' }}>
           <strong>{selected.size} seleccionadas</strong>
           <span className="spacer" />
           <input className="input sm" style={{ width: 180 }} list="locs" placeholder="Mover a ubicación…" value={moveTo} onChange={(e) => setMoveTo(e.target.value)} />
@@ -227,7 +288,7 @@ function ItemList({ initialSort }: { initialSort: SortKey }) {
           <button className="btn sm danger" onClick={() => { removeItems([...selected]); setSelected(new Set()) }}>
             <Icon name="trash" size={14} /> Eliminar
           </button>
-          <button className="btn sm" onClick={() => setSelected(new Set())}>Cancelar</button>
+          <button className="btn sm" onClick={() => { setSelected(new Set()); setSelecting(false) }}>Cancelar</button>
         </div>
       )}
 
@@ -265,6 +326,8 @@ function QuickAdd() {
   const [lang, setLang] = useState(settings.defaultLang)
   const [condition, setCondition] = useState<Condition>(settings.defaultCondition)
   const [foil, setFoil] = useState(false)
+  const [showConfig, setShowConfig] = useState(false)
+  const mobile = useIsMobile()
   const [location, setLocation] = useState('')
   const [log, setLog] = useState<{ id: string; card: Card; qty: number; foil: boolean; lang: string }[]>([])
   const input = useRef<HTMLInputElement>(null)
@@ -312,6 +375,7 @@ function QuickAdd() {
       purchase_price: null,
       price_override: null,
     }
+    haptic(10)
     const saved = await addCopies([item], { silent: true })
     setLog((l) => [{ id: saved[0].id, card, qty: parsed.qty, foil: f, lang }, ...l].slice(0, 50))
     setQ('')
@@ -342,10 +406,23 @@ function QuickAdd() {
   const sessionValue = log.reduce((s, l) => s + (priceOf({ card_id: l.card.id, foil: l.foil, lang: l.lang, price_override: null }).price ?? 0) * l.qty, 0)
 
   return (
-    <div className="grid-2" style={{ gridTemplateColumns: 'minmax(0, 1.5fr) minmax(0, 1fr)', alignItems: 'start' }}>
+    <div className="grid-2 quick-layout" style={{ gridTemplateColumns: 'minmax(0, 1.5fr) minmax(0, 1fr)', alignItems: 'start' }}>
       <div className="stack">
-        <div className="card">
-          <div className="grid-4" style={{ gap: 10 }}>
+        <div className="card" style={mobile ? { padding: 14 } : undefined}>
+          {mobile && (
+            <button className="quick-config-summary" onClick={() => setShowConfig((v) => !v)} aria-expanded={showConfig}>
+              <span className="chip accent">{set ? cat.setByCode.get(set)?.name : 'Todas'}</span>
+              <span className="chip">{langFlag(lang)}</span>
+              <span className="chip">{condition}</span>
+              <span className={`chip ${foil ? 'foil' : ''}`}>{foil ? 'Foil' : 'Normal'}</span>
+              {location && <span className="chip">{location}</span>}
+              <span className="spacer" />
+              <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 600 }}>{showConfig ? 'Listo' : 'Cambiar'}</span>
+            </button>
+          )}
+          {(!mobile || showConfig) && (
+          <>
+          <div className="grid-4" style={{ gap: 10, marginTop: mobile ? 14 : 0 }}>
             <label className="field">
               <span>Colección</span>
               <select className="select sm" value={set} onChange={(e) => setSet(e.target.value)}>
@@ -382,8 +459,11 @@ function QuickAdd() {
               <span className="kbd">↑↓</span> elegir · <span className="kbd">Enter</span> añadir · <span className="kbd">⇧ Enter</span> foil · <span className="kbd">3 jinx</span> cantidad
             </span>
           </div>
+          </>
+          )}
         </div>
 
+        <div className={mobile ? 'sticky-bar' : undefined} style={mobile ? { marginBottom: 0 } : undefined}>
         <SearchInput
           inputRef={input}
           value={q}
@@ -393,8 +473,9 @@ function QuickAdd() {
           }}
           onKeyDown={onKey}
           autoFocus
-          placeholder={set ? 'Nombre o número de colección (p. ej. 45)' : 'Escribe el nombre de la carta'}
+          placeholder={set ? (mobile ? 'Nombre o nº (p. ej. 45)' : 'Nombre o número de colección (p. ej. 45)') : mobile ? 'Nombre de la carta · "3 jinx"' : 'Escribe el nombre de la carta'}
         />
+        </div>
 
         {results.length > 0 && (
           <div className="list quick-results">
@@ -418,7 +499,7 @@ function QuickAdd() {
         {q && !results.length && <div className="muted small" style={{ padding: 12 }}>No hay cartas que coincidan.</div>}
       </div>
 
-      <div className="card" style={{ position: 'sticky', top: 72 }}>
+      <div className="card session-card" style={{ position: 'sticky', top: 72 }}>
         <div className="row">
           <strong>Esta sesión</strong>
           <span className="spacer" />

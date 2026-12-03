@@ -7,7 +7,7 @@ import { useStore } from '../store'
 
 type IconName =
   | 'search' | 'plus' | 'minus' | 'close' | 'home' | 'cards' | 'box' | 'deck' | 'gear' | 'trash' | 'edit'
-  | 'download' | 'upload' | 'external' | 'check' | 'bolt' | 'refresh' | 'copy' | 'sparkle' | 'chevron' | 'logout'
+  | 'download' | 'upload' | 'external' | 'check' | 'bolt' | 'refresh' | 'copy' | 'sparkle' | 'chevron' | 'logout' | 'sliders'
 
 const PATHS: Record<IconName, ReactNode> = {
   search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></>,
@@ -30,6 +30,7 @@ const PATHS: Record<IconName, ReactNode> = {
   copy: <><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" /></>,
   sparkle: <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" />,
   chevron: <path d="m9 6 6 6-6 6" />,
+  sliders: <><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></>,
   logout: <><path d="M15 4h4v16h-4" /><path d="M10 8l-4 4 4 4M6 12h10" /></>,
 }
 
@@ -74,6 +75,8 @@ export function CardImage({ card, large, missing, children }: { card: Card; larg
 }
 
 export function Modal({ onClose, children, narrow }: { onClose: () => void; children: ReactNode; narrow?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const drag = useRef<{ y0: number; dy: number; t0: number } | null>(null)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', onKey)
@@ -84,9 +87,55 @@ export function Modal({ onClose, children, narrow }: { onClose: () => void; chil
       document.body.style.overflow = prev
     }
   }, [onClose])
+
+  // Arrastrar hacia abajo para cerrar (bottom sheet en móvil). Funciona desde el asa
+  // o desde cualquier punto si el contenido está arriba del todo.
+  const start = (y: number) => {
+    const el = ref.current
+    if (!el || el.scrollTop > 0) return
+    drag.current = { y0: y, dy: 0, t0: Date.now() }
+  }
+  const move = (y: number) => {
+    const d = drag.current
+    const el = ref.current
+    if (!d || !el) return
+    d.dy = Math.max(0, y - d.y0)
+    if (d.dy > 4) {
+      el.classList.add('dragging')
+      el.style.transform = `translateY(${d.dy}px)`
+    }
+  }
+  const end = () => {
+    const d = drag.current
+    const el = ref.current
+    drag.current = null
+    if (!d || !el) return
+    el.classList.remove('dragging')
+    const fast = d.dy / Math.max(1, Date.now() - d.t0) > 0.6
+    if (d.dy > 140 || (fast && d.dy > 50)) {
+      el.classList.add('settling')
+      el.style.transform = 'translateY(110%)'
+      setTimeout(onClose, 220)
+    } else {
+      el.classList.add('settling')
+      el.style.transform = ''
+      setTimeout(() => el.classList.remove('settling'), 260)
+    }
+  }
+
   return createPortal(
     <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`modal ${narrow ? 'narrow' : ''}`} role="dialog" aria-modal>
+      <div
+        ref={ref}
+        className={`modal ${narrow ? 'narrow' : ''}`}
+        role="dialog"
+        aria-modal
+        onTouchStart={(e) => start(e.touches[0].clientY)}
+        onTouchMove={(e) => move(e.touches[0].clientY)}
+        onTouchEnd={end}
+        onTouchCancel={end}
+      >
+        <div className="sheet-handle" aria-hidden />
         <button className="btn icon modal-close" onClick={onClose} aria-label="Cerrar">
           <Icon name="close" size={16} />
         </button>
@@ -94,6 +143,37 @@ export function Modal({ onClose, children, narrow }: { onClose: () => void; chil
       </div>
     </div>,
     document.body,
+  )
+}
+
+/** Botón "Filtros" que abre un bottom sheet con los controles (solo se usa en móvil) */
+export function FilterSheet({ count, children, onReset }: { count: number; children: ReactNode; onReset?: () => void }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button className="btn icon filter-btn" onClick={() => setOpen(true)} aria-label="Filtros">
+        <Icon name="sliders" size={18} />
+        {count > 0 && <span className="count">{count}</span>}
+      </button>
+      {open && (
+        <Modal narrow onClose={() => setOpen(false)}>
+          <div className="modal-body stack">
+            <div className="sheet-title">Filtros</div>
+            {children}
+            <div className="row" style={{ marginTop: 8 }}>
+              {onReset && (
+                <button className="btn" style={{ flex: 1 }} onClick={onReset} disabled={!count}>
+                  Limpiar
+                </button>
+              )}
+              <button className="btn primary" style={{ flex: 2 }} onClick={() => setOpen(false)}>
+                Ver resultados
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </>
   )
 }
 
