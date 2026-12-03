@@ -823,6 +823,16 @@ begin
   return out;
 end $$;
 
+-- Convierte a uuid o falla con un error controlado.
+create or replace function public._game_uuid(p text) returns uuid
+language plpgsql immutable set search_path = '' as $$
+begin
+  if p is null then perform public._game_fail('invalid_payload'); end if;
+  return p::uuid;
+exception when invalid_text_representation then
+  perform public._game_fail('invalid_payload');
+end $$;
+
 create or replace function public._game_zone_key(p_owner uuid, p_zone text) returns jsonb
 language sql immutable set search_path = '' as $$
   select jsonb_build_object('o', coalesce(p_owner::text, ''), 'z', p_zone)
@@ -946,7 +956,7 @@ begin
       if to_slot not between 1 and r.field_slots then perform public._game_fail('invalid_slot'); end if;
     else
       to_owner := u; -- solo puedes mover cartas a tus propias zonas
-      if p_payload ? 'owner' and (p_payload ->> 'owner')::uuid <> u then perform public._game_fail('not_your_zone'); end if;
+      if p_payload ? 'owner' and public._game_uuid(p_payload ->> 'owner') <> u then perform public._game_fail('not_your_zone'); end if;
       to_slot := 0;
     end if;
     face := p_payload ->> 'face';
@@ -1095,7 +1105,7 @@ begin
 
   -- ---------------------------------------------------- contadores de carta
   when 'counter' then
-    t := (p_payload ->> 'card')::uuid;
+    t := public._game_uuid(p_payload ->> 'card');
     k := coalesce(p_payload ->> 'key', 'n');
     if k !~ '^[a-z0-9_]{1,16}$' then perform public._game_fail('invalid_payload'); end if;
     c := public._game_own_card(p_room, t, u);
@@ -1110,13 +1120,13 @@ begin
 
   -- ---------------------------------------------------- apilar / separar (misma zona, un nivel)
   when 'attach' then
-    c := public._game_own_card(p_room, (p_payload ->> 'card')::uuid, u);
+    c := public._game_own_card(p_room, public._game_uuid(p_payload ->> 'card'), u);
     if public._game_zone_vis(r.game_kind, c.zone) <> 'public' then perform public._game_fail('zone_not_public'); end if;
     before := jsonb_build_array(to_jsonb(c)); after_ids := array[c.id];
     if p_payload -> 'to' is null or jsonb_typeof(p_payload -> 'to') = 'null' then
       update public.game_cards set attached_to = null where id = c.id;
     else
-      nc := public._game_own_card(p_room, (p_payload ->> 'to')::uuid, u);
+      nc := public._game_own_card(p_room, public._game_uuid(p_payload ->> 'to'), u);
       if nc.id = c.id or nc.zone <> c.zone or nc.zone_owner is distinct from c.zone_owner or nc.slot <> c.slot then
         perform public._game_fail('invalid_attach');
       end if;
@@ -1242,6 +1252,9 @@ begin
   return jsonb_build_object('v', vers, 'result', result - '_zones',
     'zones', public._game_zones_json(p_room, r.game_kind, zones, u),
     'players', case when players_changed then public._game_players_json(p_room) end);
+exception when data_exception then
+  -- Números o ids mal formados en el payload: error controlado, sin detalles internos.
+  perform public._game_fail('invalid_payload');
 end $$;
 
 -- ============================================================== permisos de ejecución

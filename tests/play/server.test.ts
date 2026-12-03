@@ -360,3 +360,88 @@ d('modalidades y reconexión', () => {
     await lb.close()
   })
 })
+
+d('casos límite de seguridad', () => {
+  it('enseñar una carta a un jugador concreto: solo él la ve', async () => {
+    const { room, users } = await startedRoom('ffa', 3, 3)
+    const [a, b, c] = users
+    const h = (await act(a, room, 'draw', { count: 1 })).zones.find((z: any) => z.z === 'hand').cards[0]
+    await act(a, room, 'reveal', { cards: [h.id], to: [b.id] })
+    expect(zone(await view(b, room), a.id, 'hand').cards.map((x: any) => x.c)).toEqual([h.c])
+    expect(zone(await view(c, room), a.id, 'hand').cards).toEqual([])
+    const hist = JSON.stringify(await rpc(c, 'game_history', { p_room: room }))
+    expect(hist).not.toContain(h.c)
+    // Volver a ocultar: B deja de verla y el id cambia.
+    await act(a, room, 'hide', { cards: [h.id] })
+    expect(zone(await view(b, room), a.id, 'hand').cards).toEqual([])
+    expect(zone(await view(a, room), a.id, 'hand').cards[0].id).not.toBe(h.id)
+  })
+
+  it('datos mal formados devuelven un error controlado', async () => {
+    const { room, users } = await startedRoom('1v1', 2)
+    const [a] = users
+    const call = (type: string, payload: any) =>
+      rpcError(a, 'game_act', { p_room: room, p_client_action_id: crypto.randomUUID(), p_expected_version: null, p_type: type, p_payload: payload })
+    expect(await call('counter', { card: 'no-es-un-uuid' })).toContain('invalid_payload')
+    expect(await call('move', { cards: ['x'], zone: 'base' })).toContain('invalid_payload')
+    expect(await call('draw', { count: 'muchas' })).toContain('invalid_payload')
+    expect(await call('move', { cards: 'x', zone: 'base' })).toContain('invalid_payload')
+    expect(await call('draw', { count: 500 })).toContain('invalid_count')
+  })
+
+  it('quien sale o es expulsado durante la partida no puede actuar ni recibir datos', async () => {
+    const { room, users } = await startedRoom('ffa', 3, 3)
+    const [a, b, c] = users
+    await rpc(a, 'game_kick', { p_room: room, p_user: c.id })
+    expect(await rpcError(c, 'game_act', { p_room: room, p_client_action_id: crypto.randomUUID(), p_expected_version: null, p_type: 'draw', p_payload: {} })).toContain('not_member')
+    expect(await rpcError(c, 'game_get_view', { p_room: room })).toContain('not_member')
+    await rpc(b, 'game_leave_room', { p_room: room })
+    expect(await rpcError(b, 'game_history', { p_room: room })).toContain('not_member')
+    const lb = await listen(b, `game:${room}:${b.id}`)
+    expect(lb.status).not.toBe('SUBSCRIBED')
+    await lb.close()
+  })
+
+  it('al terminar la partida la mesa queda en solo lectura', async () => {
+    const { room, users } = await startedRoom('1v1', 2)
+    const [a, b] = users
+    expect(await rpcError(b, 'game_end', { p_room: room })).toContain('not_host')
+    await rpc(a, 'game_end', { p_room: room })
+    expect(await rpcError(b, 'game_act', { p_room: room, p_client_action_id: crypto.randomUUID(), p_expected_version: null, p_type: 'draw', p_payload: {} })).toContain('not_playing')
+    expect((await view(b, room)).status).toBe('finished')
+  })
+
+  it('limita las ráfagas de acciones por jugador', async () => {
+    const { room, users } = await startedRoom('1v1', 2)
+    const [a] = users
+    // 60 acciones en 10 s (la de empezar la partida también cuenta).
+    let ok = 0
+    let err = ''
+    for (let i = 0; i < 70 && !err; i++) {
+      try {
+        await act(a, room, 'roll', { sides: 6 })
+        ok++
+      } catch (e) {
+        err = (e as Error).message
+      }
+    }
+    expect(err).toContain('rate_limited')
+    expect(ok).toBe(59)
+  })
+
+  it('las tiradas de dado salen del servidor y quedan en el historial', async () => {
+    const { room, users } = await startedRoom('1v1', 2)
+    const [a, b] = users
+    const r = await act(a, room, 'roll', { sides: 20 })
+    expect(r.result.value).toBeGreaterThanOrEqual(1)
+    expect(r.result.value).toBeLessThanOrEqual(20)
+    const hist = await rpc(b, 'game_history', { p_room: room })
+    expect(hist.at(-1).summary).toEqual({ sides: 20, value: r.result.value })
+  })
+
+  it('un anfitrión no puede acumular más de 3 salas abiertas', async () => {
+    const a = await newUser('Acaparador')
+    for (let i = 0; i < 3; i++) await rpc(a, 'game_create_room', { p_mode: '1v1' })
+    expect(await rpcError(a, 'game_create_room', { p_mode: '1v1' })).toContain('too_many_rooms')
+  })
+})
