@@ -1,8 +1,8 @@
 import { memo, useId } from 'react'
 
 /**
- * Estelas líquidas: cintas paralelas (linearGradient repetido) que se ondulan
- * con un ruido suave, como seda en movimiento, con un filo de luz en un borde.
+ * Estelas líquidas: anillos amplios (radialGradient repetido con el centro fuera
+ * de la pantalla) deformados con turbulencia, con un filo de luz en cada cinta.
  * Cada sección tiene su paleta.
  */
 
@@ -25,12 +25,12 @@ export const PALETTES: Record<Section, Palette> = {
   login: { bands: ['#ff6b5b', '#ffe1d8', '#9b8cff', '#cdf564'], seedTop: 29, seedBottom: 31, cx: 0.3 },
 }
 
-function Swirl({ palette, seed, cx, angle, period, scale, w, h }: {
+function Swirl({ palette, seed, cx, cy, period, scale, w, h }: {
   palette: Palette
   seed: number
   cx: number
-  /** inclinación de las cintas en radianes */
-  angle: number
+  /** altura del centro de los anillos (relativa, fuera de la pantalla) */
+  cy: number
   period: number
   scale: number
   w: number
@@ -39,13 +39,10 @@ function Swirl({ palette, seed, cx, angle, period, scale, w, h }: {
   const id = useId().replace(/:/g, '')
   const [a, b, c] = palette.bands
   const ink = '#0a0a0c'
-  const x1 = cx * w
-  const x2 = x1 + Math.sin(angle) * period
-  const y2 = Math.cos(angle) * period
   return (
     <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="xMidYMid slice" width="100%" height="100%" aria-hidden>
       <defs>
-        <linearGradient id={`g${id}`} gradientUnits="userSpaceOnUse" x1={x1} y1={0} x2={x2} y2={y2} spreadMethod="repeat">
+        <radialGradient id={`g${id}`} gradientUnits="userSpaceOnUse" cx={cx * w} cy={cy * h} r={period} spreadMethod="repeat">
           <stop offset="0" stopColor={ink} />
           <stop offset="0.48" stopColor={ink} />
           <stop offset="0.56" stopColor={c} />
@@ -55,9 +52,9 @@ function Swirl({ palette, seed, cx, angle, period, scale, w, h }: {
           <stop offset="0.8" stopColor={b} />
           <stop offset="0.9" stopColor={ink} />
           <stop offset="1" stopColor={ink} />
-        </linearGradient>
+        </radialGradient>
         <filter id={`f${id}`} x="-20%" y="-20%" width="140%" height="140%" colorInterpolationFilters="sRGB">
-          <feTurbulence type="fractalNoise" baseFrequency="0.003 0.005" numOctaves="1" seed={seed} result="noise" />
+          <feTurbulence type="fractalNoise" baseFrequency="0.003 0.005" numOctaves="2" seed={seed} result="noise" />
           <feDisplacementMap in="SourceGraphic" in2="noise" scale={scale} xChannelSelector="R" yChannelSelector="G" result="warp" />
           <feGaussianBlur in="warp" stdDeviation="1.4" />
         </filter>
@@ -72,10 +69,10 @@ export const Trails = memo(function Trails({ section }: { section: Section }) {
   return (
     <div className="trails" data-section={section} aria-hidden>
       <div className="trail-top">
-        <Swirl palette={p} seed={p.seedTop} cx={p.cx} angle={0.35} period={190} scale={170} w={900} h={360} />
+        <Swirl palette={p} seed={p.seedTop} cx={p.cx} cy={-0.6} period={230} scale={160} w={900} h={360} />
       </div>
       <div className="trail-corner">
-        <Swirl palette={p} seed={p.seedBottom} cx={0.6} angle={-0.95} period={150} scale={110} w={420} h={300} />
+        <Swirl palette={p} seed={p.seedBottom} cx={1.05} cy={1.15} period={150} scale={110} w={420} h={300} />
       </div>
     </div>
   )
