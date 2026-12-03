@@ -243,6 +243,7 @@ function Editor({ initial }: { initial: Deck }) {
         </div>
         <div className="row wrap deck-actions">
           <span className="small muted">{saved ? 'Guardado' : 'Guardando…'}</span>
+          <button className="btn" onClick={() => nav(`/mazos/${deck.id}/tapete`)} aria-label="Ver en el tapete"><Icon name="mat" size={15} /> Tapete</button>
           <button className="btn" onClick={() => { setText(exportText(cat, deck)); setShowText('export') }}><Icon name="copy" size={15} /> Exportar</button>
           <button className="btn" onClick={() => { setText(''); setShowText('import') }}><Icon name="upload" size={15} /> Importar</button>
           <button

@@ -12,6 +12,7 @@ const Catalog = lazy(() => import('./pages/Catalog'))
 const Collection = lazy(() => import('./pages/Collection'))
 const Decks = lazy(() => import('./pages/Decks'))
 const DeckEditor = lazy(() => import('./pages/DeckEditor'))
+const Playmat = lazy(() => import('./pages/Playmat'))
 const Settings = lazy(() => import('./pages/Settings'))
 
 /** Fondo líquido iridiscente del estilo Wrapped (oculto en el estilo minimal) */
@@ -44,6 +45,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/$/, 'Inicio'],
   [/^\/cartas/, 'Cartas'],
   [/^\/coleccion/, 'Colección'],
+  [/^\/mazos\/.+\/tapete/, 'Tapete'],
   [/^\/mazos\/.+/, 'Mazo'],
   [/^\/mazos/, 'Mazos'],
   [/^\/ajustes/, 'Ajustes'],
@@ -115,6 +117,7 @@ function Shell() {
               <Route path="/coleccion" element={<Collection />} />
               <Route path="/mazos" element={<Decks />} />
               <Route path="/mazos/:id" element={<DeckEditor />} />
+              <Route path="/mazos/:id/tapete" element={<Playmat />} />
               <Route path="/ajustes" element={<Settings />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

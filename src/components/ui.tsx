@@ -7,7 +7,7 @@ import { useStore } from '../store'
 
 type IconName =
   | 'search' | 'plus' | 'minus' | 'close' | 'home' | 'cards' | 'box' | 'deck' | 'gear' | 'trash' | 'edit'
-  | 'download' | 'upload' | 'external' | 'check' | 'bolt' | 'refresh' | 'copy' | 'sparkle' | 'chevron' | 'logout' | 'sliders'
+  | 'download' | 'upload' | 'external' | 'check' | 'bolt' | 'refresh' | 'copy' | 'sparkle' | 'chevron' | 'logout' | 'sliders' | 'back' | 'mat'
 
 const PATHS: Record<IconName, ReactNode> = {
   search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></>,
@@ -31,6 +31,8 @@ const PATHS: Record<IconName, ReactNode> = {
   sparkle: <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" />,
   chevron: <path d="m9 6 6 6-6 6" />,
   sliders: <><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></>,
+  back: <path d="m15 6-6 6 6 6" />,
+  mat: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 12h18M8 4v16M16 4v16" /></>,
   logout: <><path d="M15 4h4v16h-4" /><path d="M10 8l-4 4 4 4M6 12h10" /></>,
 }
 
