@@ -1,14 +1,35 @@
-import { useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { CardImage, Empty, Icon } from '../components/ui'
+import { haptic } from '../lib/hooks'
 import { count, mainCount } from '../lib/deck'
 import type { Card, Deck } from '../lib/types'
 import { useCatalog, useStore } from '../store'
 
 /**
  * Tapete de referencia: muestra las zonas de una partida 1 contra 1 y coloca en
- * ellas las cartas de un mazo. Es solo una vista estática, no se puede jugar.
+ * ellas las cartas de un mazo. Incluye un simulador de manos iniciales para
+ * probar el mazo (robo de 4 y mulligan de hasta 2). No es una partida.
  */
+
+const HAND = 4
+const MAX_MULLIGAN = 2
+
+function shuffle<T>(a: T[]) {
+  const r = [...a]
+  for (let i = r.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[r[i], r[j]] = [r[j], r[i]]
+  }
+  return r
+}
+
+interface Sim {
+  library: string[]
+  hand: string[]
+  selected: number[]
+  mulliganed: boolean
+}
 
 function Zone({ label, className = '', children, note }: { label: string; className?: string; children?: ReactNode; note?: string }) {
   return (
@@ -37,11 +58,11 @@ function Pile({ n, rune }: { n: number; rune?: boolean }) {
   )
 }
 
-function Half({ deck, rival }: { deck?: Deck; rival?: boolean }) {
+function Half({ deck, rival, sim, onToggle }: { deck?: Deck; rival?: boolean; sim?: Sim | null; onToggle?: (i: number) => void }) {
   const cat = useCatalog()
   const legend = deck?.legend ? cat.byId.get(deck.legend) : undefined
   const champion = deck?.champion ? cat.byId.get(deck.champion) : undefined
-  const main = deck ? Math.max(0, mainCount(deck) - (deck.champion ? 1 : 0)) : 0
+  const main = sim ? sim.library.length : deck ? Math.max(0, mainCount(deck) - (deck.champion ? 1 : 0)) : 0
   const runes = deck ? count(deck, 'rune') : 0
   return (
     <div className={`pm-half ${rival ? 'rival' : ''}`}>
@@ -72,8 +93,29 @@ function Half({ deck, rival }: { deck?: Deck; rival?: boolean }) {
           </div>
         </Zone>
       </div>
-      <div className="pm-hand">
-        <span className="pm-label">Mano</span>
+      <div className={`pm-hand ${sim?.hand.length ? 'has-cards' : ''}`}>
+        <span className="pm-label">Mano{sim?.hand.length ? ` · ${sim.hand.length}` : ''}</span>
+        {sim && sim.hand.length > 0 && (
+          <div className="pm-hand-cards">
+            {sim.hand.map((cid, i) => {
+              const c = cat.byId.get(cid)
+              const on = sim.selected.includes(i)
+              return c ? (
+                <button
+                  key={`${cid}-${i}`}
+                  className={`pm-hand-card ${on ? 'on' : ''}`}
+                  onClick={() => onToggle?.(i)}
+                  disabled={sim.mulliganed || i >= HAND}
+                  title={c.name}
+                  aria-pressed={on}
+                >
+                  <CardImage card={c} />
+                  {on && <span className="pm-tag">Al fondo</span>}
+                </button>
+              ) : null
+            })}
+          </div>
+        )}
       </div>
       <span className="pm-owner">{rival ? 'Rival' : deck?.name}</span>
     </div>
@@ -87,6 +129,41 @@ export default function Playmat() {
   const deck = decks.find((d) => d.id === id)
   const fields = (deck?.cards ?? []).filter((c) => c.zone === 'battlefield').map((c) => cat.byId.get(c.card_id)).filter(Boolean) as Card[]
   const [fi, setFi] = useState(0)
+  const [sim, setSim] = useState<Sim | null>(null)
+
+  const library = useMemo(
+    () => (deck?.cards ?? []).filter((c) => c.zone === 'main').flatMap((c) => Array<string>(c.qty).fill(c.card_id)),
+    [deck],
+  )
+
+  const deal = () => {
+    const lib = shuffle(library)
+    setSim({ hand: lib.slice(0, HAND), library: lib.slice(HAND), selected: [], mulliganed: false })
+    haptic(12)
+  }
+  const toggle = (i: number) =>
+    setSim((s) => {
+      if (!s || s.mulliganed) return s
+      const on = s.selected.includes(i)
+      if (!on && s.selected.length >= MAX_MULLIGAN) return s
+      haptic(6)
+      return { ...s, selected: on ? s.selected.filter((x) => x !== i) : [...s.selected, i] }
+    })
+  const mulligan = () =>
+    setSim((s) => {
+      if (!s) return s
+      const away = s.selected.map((i) => s.hand[i])
+      const kept = s.hand.filter((_, i) => !s.selected.includes(i))
+      const drawn = s.library.slice(0, away.length)
+      haptic(12)
+      return { hand: [...kept, ...drawn], library: [...s.library.slice(away.length), ...away], selected: [], mulliganed: true }
+    })
+  const draw = () =>
+    setSim((s) => {
+      if (!s || !s.library.length) return s
+      haptic(8)
+      return { ...s, hand: [...s.hand, s.library[0]], library: s.library.slice(1), selected: [], mulliganed: true }
+    })
 
   if (!deck) return <Empty title="Mazo no encontrado"><Link to="/mazos">Volver a mis mazos</Link></Empty>
   const field = fields[fi % Math.max(1, fields.length)]
@@ -110,6 +187,33 @@ export default function Playmat() {
         </div>
       )}
 
+      <div className="pm-sim card">
+        <div className="pm-sim-actions">
+          <button className="btn primary" onClick={deal} disabled={!library.length}>
+            <Icon name="refresh" size={15} /> {sim ? 'Nueva mano' : 'Robar mano'}
+          </button>
+          {sim && !sim.mulliganed && (
+            <button className="btn" onClick={mulligan}>
+              {sim.selected.length ? `Mulligan (${sim.selected.length})` : 'Quedármela'}
+            </button>
+          )}
+          {sim && (
+            <button className="btn" onClick={draw} disabled={!sim.library.length}>
+              <Icon name="plus" size={15} /> Robar carta
+            </button>
+          )}
+        </div>
+        <p className="small muted" style={{ margin: 0 }}>
+          {!library.length
+            ? 'Añade cartas al mazo principal para probar manos.'
+            : !sim
+              ? `Robas ${HAND} cartas al azar de las ${library.length} del mazo principal (el campeón empieza fuera).`
+              : !sim.mulliganed
+                ? `Toca hasta ${MAX_MULLIGAN} cartas para mandarlas al fondo y robar otras tantas.`
+                : 'Mano decidida. Puedes seguir robando para ver los siguientes robos.'}
+        </p>
+      </div>
+
       <div className="pm-scroll">
         <div className="playmat">
           <Half rival />
@@ -121,11 +225,11 @@ export default function Playmat() {
               <Slot card={field} landscape />
             </Zone>
           </div>
-          <Half deck={deck} />
+          <Half deck={deck} sim={sim} onToggle={toggle} />
         </div>
       </div>
       <p className="small muted" style={{ marginTop: 14 }}>
-        Vista de referencia para colocar las cartas en la mesa. No es jugable.
+        Vista de referencia y simulador de manos para probar el mazo. No es una partida.
       </p>
     </div>
   )
