@@ -569,16 +569,19 @@
   }
 }
 [data-style='wrapped'] {
-  --w-sec: var(--w-coral);
+  --w-sec: #ff6a5c;
 }
 [data-style='wrapped'][data-section='cards'] {
-  --w-sec: var(--w-lime);
+  --w-sec: #4fd18b;
 }
 [data-style='wrapped'][data-section='collection'] {
-  --w-sec: var(--w-lilac);
+  --w-sec: #6f8dff;
 }
 [data-style='wrapped'][data-section='decks'] {
-  --w-sec: var(--w-cyan);
+  --w-sec: #b07cff;
+}
+[data-style='wrapped'][data-section='settings'] {
+  --w-sec: #ff8a3d;
 }
 [data-style='wrapped'] .page-sub {
   color: color-mix(in srgb, var(--w-sec) 70%, #fff);
