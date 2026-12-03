@@ -1,9 +1,9 @@
 import { memo, useId } from 'react'
 
 /**
- * Estelas líquidas: anillos amplios (radialGradient repetido con el centro fuera
- * de la pantalla) deformados con turbulencia, con un filo de luz en cada cinta.
- * Cada sección tiene su paleta.
+ * Estelas líquidas del estilo Wrapped: anillos concéntricos repetidos
+ * (radialGradient con spreadMethod="repeat") deformados con turbulencia,
+ * de modo que salen bandas de color tipo mármol. Cada sección tiene su paleta.
  */
 
 export type Section = 'home' | 'cards' | 'collection' | 'decks' | 'settings' | 'login'
@@ -29,7 +29,6 @@ function Swirl({ palette, seed, cx, cy, period, scale, w, h }: {
   palette: Palette
   seed: number
   cx: number
-  /** altura del centro de los anillos (relativa, fuera de la pantalla) */
   cy: number
   period: number
   scale: number
@@ -44,13 +43,11 @@ function Swirl({ palette, seed, cx, cy, period, scale, w, h }: {
       <defs>
         <radialGradient id={`g${id}`} gradientUnits="userSpaceOnUse" cx={cx * w} cy={cy * h} r={period} spreadMethod="repeat">
           <stop offset="0" stopColor={ink} />
-          <stop offset="0.48" stopColor={ink} />
-          <stop offset="0.56" stopColor={c} />
-          <stop offset="0.68" stopColor={a} />
-          <stop offset="0.76" stopColor={b} />
-          <stop offset="0.78" stopColor="#fff" />
-          <stop offset="0.8" stopColor={b} />
-          <stop offset="0.9" stopColor={ink} />
+          <stop offset="0.5" stopColor={ink} />
+          <stop offset="0.62" stopColor={a} />
+          <stop offset="0.72" stopColor={b} />
+          <stop offset="0.8" stopColor={c} />
+          <stop offset="0.92" stopColor={ink} />
           <stop offset="1" stopColor={ink} />
         </radialGradient>
         <filter id={`f${id}`} x="-20%" y="-20%" width="140%" height="140%" colorInterpolationFilters="sRGB">
@@ -69,10 +66,10 @@ export const Trails = memo(function Trails({ section }: { section: Section }) {
   return (
     <div className="trails" data-section={section} aria-hidden>
       <div className="trail-top">
-        <Swirl palette={p} seed={p.seedTop} cx={p.cx} cy={-0.6} period={230} scale={160} w={900} h={360} />
+        <Swirl palette={p} seed={p.seedTop} cx={p.cx} cy={-0.6} period={300} scale={140} w={900} h={360} />
       </div>
       <div className="trail-corner">
-        <Swirl palette={p} seed={p.seedBottom} cx={1.05} cy={1.15} period={150} scale={110} w={420} h={300} />
+        <Swirl palette={p} seed={p.seedBottom} cx={1.05} cy={1.15} period={190} scale={90} w={420} h={300} />
       </div>
     </div>
   )
