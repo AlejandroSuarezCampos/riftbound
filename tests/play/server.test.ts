@@ -272,7 +272,7 @@ d('concurrencia, idempotencia y deshacer', () => {
     const hand = zone(before, a.id, 'hand').cards
     await act(a, room, 'move', { cards: [hand[3].id, hand[1].id], zone: 'deck', index: 0 })
     await act(b, room, 'draw', { count: 1 })
-    expect(await rpcError(a, 'game_act', { p_room: room, p_client_action_id: crypto.randomUUID(), p_expected_version: null, p_type: 'undo', p_payload: {} })).toMatch(/undo_not_yours|undo_blocked/)
+    expect(await rpcError(a, 'game_act', { p_room: room, p_client_action_id: crypto.randomUUID(), p_expected_version: (await view(a, room)).v, p_type: 'undo', p_payload: {} })).toMatch(/undo_not_yours|undo_blocked/)
     // B deshace su robo y luego A puede deshacer su movimiento.
     await act(b, room, 'undo')
     await act(a, room, 'undo')
@@ -286,7 +286,7 @@ d('concurrencia, idempotencia y deshacer', () => {
     ])
     // No se puede deshacer el inicio, ni algo irreversible como barajar.
     await act(a, room, 'shuffle', { zone: 'deck' })
-    expect(await rpcError(a, 'game_act', { p_room: room, p_client_action_id: crypto.randomUUID(), p_expected_version: null, p_type: 'undo', p_payload: {} })).toContain('not_reversible')
+    expect(await rpcError(a, 'game_act', { p_room: room, p_client_action_id: crypto.randomUUID(), p_expected_version: (await view(a, room)).v, p_type: 'undo', p_payload: {} })).toContain('not_reversible')
   })
 
   it('contadores, girar, apilar y marcador manual se deshacen', async () => {

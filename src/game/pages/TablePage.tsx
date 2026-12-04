@@ -10,6 +10,7 @@ import { useTable, type ConnState, type HintBus } from '../core/hooks'
 import { findCard, undoable } from '../core/tableState'
 import type { ActionType, CardView, RoomInfo } from '../core/types'
 import { LAYOUTS } from '../riftbound/layout'
+import { describe as describeEntry } from '../table/describe'
 import { Field, Hand, PlayerArea } from '../table/Board'
 import { Ctx, type DropTarget, type TableCtx } from '../table/context'
 import { CardMenu, CardPreview, HistoryPanel, ZoneMenu } from '../table/Menus'
@@ -233,8 +234,13 @@ export default function TablePage({ api, bus, room, online, roomConn }: { api: G
   const offline = conn === 'offline'
   const hoverInfo = hover?.c ? cat.byId.get(hover.c) : undefined
 
+  // B9: lo que hacen los demás se anuncia a los lectores de pantalla (solo datos públicos del historial).
+  const lastOther = state ? [...state.log].reverse().find((e) => e.actor !== me) : undefined
+  const announce = lastOther ? describeEntry(lastOther, layout, players, (id) => cat.byId.get(id)?.name ?? 'una carta', me) : ''
+
   return (
     <Ctx.Provider value={ctx}>
+      <div className="sr-only" aria-live="polite" aria-atomic="true">{announce}</div>
       <div className={`gt-overlay ${drag ? 'dragging' : ''} ${attachFrom ? 'attaching' : ''}`} data-players={seated.length}>
         <header className="gt-top">
           <button className="btn icon" onClick={() => nav('/jugar')} aria-label="Volver a mis salas" title="Volver a mis salas"><Icon name="back" size={16} /></button>

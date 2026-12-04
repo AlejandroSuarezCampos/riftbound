@@ -58,6 +58,8 @@ export function useRoom(api: GameApi, sb: SupabaseClient, roomId: string, me: st
     } catch (e) {
       const ge = toGameError(e)
       if (!ge.retryable) setError(ge)
+      // Expulsado o fuera de la sala: se deja de escuchar su canal (B5).
+      if (ge.code === 'not_member') setRoom(null)
     }
   }, [api, roomId])
 

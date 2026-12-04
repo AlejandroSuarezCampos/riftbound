@@ -55,8 +55,13 @@ export async function makeDeck(u: TestUser, prefix: string, main = 20) {
   return data as { id: string }
 }
 
-export const act = (u: TestUser, room: string, type: string, payload: Record<string, unknown> = {}, expected: number | null = null, id?: string) =>
-  rpc(u, 'game_act', { p_room: room, p_client_action_id: id ?? crypto.randomUUID(), p_expected_version: expected, p_type: type, p_payload: payload })
+const STRICT = new Set(['shuffle', 'undo', 'mulligan'])
+
+/** Ejecuta una acción. Como el cliente real, las acciones estrictas llevan la versión actual si no se indica. */
+export const act = async (u: TestUser, room: string, type: string, payload: Record<string, unknown> = {}, expected: number | null = null, id?: string) => {
+  if (expected === null && STRICT.has(type)) expected = (await rpc(u, 'game_get_view', { p_room: room })).v
+  return rpc(u, 'game_act', { p_room: room, p_client_action_id: id ?? crypto.randomUUID(), p_expected_version: expected, p_type: type, p_payload: payload })
+}
 
 export const view = (u: TestUser, room: string) => rpc(u, 'game_get_view', { p_room: room })
 

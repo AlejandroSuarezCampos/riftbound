@@ -53,6 +53,9 @@ const MESSAGES: Record<string, string> = {
   invalid_count: 'Cantidad no válida',
   too_many_cards: 'Demasiadas cartas a la vez',
   code_generation_failed: 'No se pudo generar el código. Inténtalo de nuevo',
+  version_required: 'Falta la versión de la mesa. Recarga e inténtalo de nuevo',
+  conflict: 'La mesa ha cambiado mientras tanto. Vuelve a intentarlo',
+  invalid_deck: 'El mazo tiene cartas o datos no válidos',
 }
 
 export class GameError extends Error {

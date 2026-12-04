@@ -108,8 +108,10 @@ begin
   end if;
   -- Las acciones globales exigen la versión exacta; el resto comprueba sus precondiciones (las cartas
   -- siguen existiendo con ese id y son del jugador), así dos jugadores pueden mover a la vez.
-  if p_type in ('shuffle', 'undo', 'mulligan') and p_expected_version is not null and p_expected_version <> r.version then
-    perform public._game_fail('version_conflict');
+  -- B1: estas acciones exigen la versión (sin ella no hay garantía de que el jugador viera la mesa actual).
+  if p_type in ('shuffle', 'undo', 'mulligan') then
+    if p_expected_version is null then perform public._game_fail('version_required'); end if;
+    if p_expected_version <> r.version then perform public._game_fail('version_conflict'); end if;
   end if;
 
   case p_type
@@ -310,22 +312,26 @@ begin
 
   -- ---------------------------------------------------- mulligan manual: las cartas elegidas al fondo y robar otras tantas
   when 'mulligan' then
+    -- B6: primero se roban otras tantas cartas de arriba del mazo y después las elegidas van al fondo,
+    -- como en la mesa física. Así, con un mazo corto, nunca se vuelven a robar las devueltas.
     ids := public._game_uuid_list(p_payload -> 'cards', 60);
-    i := 0;
     foreach t in array ids loop
       c := public._game_own_card(p_room, t, u);
       if c.zone <> 'hand' then perform public._game_fail('card_not_in_hand'); end if;
-      perform public._game_place(c, r.game_kind, 'deck', u, 0, 1e9 + i, null);
-      i := i + 1;
     end loop;
-    perform public._game_renumber(p_room, u, 'deck');
     n := 0;
-    for c in select * from public.game_cards where room_id = p_room and zone_owner = u and zone = 'deck' order by pos limit i for update loop
+    for c in select * from public.game_cards where room_id = p_room and zone_owner = u and zone = 'deck' order by pos limit array_length(ids, 1) for update loop
       perform public._game_place(c, r.game_kind, 'hand', u, 0, 1e9 + n, null);
       n := n + 1;
     end loop;
+    i := 0;
+    foreach t in array ids loop
+      c := public._game_own_card(p_room, t, u);
+      perform public._game_place(c, r.game_kind, 'deck', u, 0, 1e9 + i, null);
+      i := i + 1;
+    end loop;
     zones := jsonb_build_array(public._game_zone_key(u, 'hand'), public._game_zone_key(u, 'deck'));
-    summary := jsonb_build_object('n', i);
+    summary := jsonb_build_object('n', i, 'drawn', n);
 
   -- ---------------------------------------------------- marcador manual del jugador
   when 'player_counter' then
@@ -416,12 +422,7 @@ begin
   returning id into new_id;
   if undo_id is not null then update public.game_actions set undone_by = new_id where id = undo_id; end if;
 
-  -- Checkpoint cada 25 versiones.
-  if vers % 25 = 0 then
-    insert into public.game_snapshots (room_id, version, cards, players)
-    select p_room, vers, coalesce((select jsonb_agg(to_jsonb(x)) from public.game_cards x where x.room_id = p_room), '[]'), public._game_players_json(p_room)
-    on conflict do nothing;
-  end if;
+  -- (B2: ya no se guardan snapshots: no se usaban para nada.)
 
   perform public._game_emit_delta(p_room, r.game_kind, vers, zones,
     jsonb_build_object('v', vers, 'actor', u, 'type', p_type, 'summary', summary, 'reversible', reversible,
@@ -433,9 +434,13 @@ begin
                               'undone', false, 'undo_of', (select version from public.game_actions where id = undo_id), 'at', now()),
     'zones', public._game_zones_json(p_room, r.game_kind, zones, u),
     'players', case when players_changed then public._game_players_json(p_room) end);
-exception when data_exception then
-  -- Números o ids mal formados en el payload: error controlado, sin detalles internos.
-  perform public._game_fail('invalid_payload');
+exception
+  when data_exception then
+    -- Números o ids mal formados en el payload: error controlado, sin detalles internos.
+    perform public._game_fail('invalid_payload');
+  when integrity_constraint_violation then
+    -- B3: nunca se devuelve el error crudo de PostgreSQL (nombres de restricciones, columnas…).
+    perform public._game_fail('conflict');
 end $$;
 
 -- ============================================================== A1: Realtime solo avisa
@@ -639,3 +644,270 @@ language plpgsql set search_path = '' as $$
 begin
   perform realtime.send(jsonb_build_object('v', p_version), 'delta', 'game:' || p_room::text, true);
 end $$;
+
+-- ============================================================== B*: validaciones y errores controlados
+
+-- B8: sala inexistente y sala ajena dan el mismo error (no revela si un id de sala existe).
+create or replace function public._game_room_for_update(p_room uuid) returns public.game_rooms
+language plpgsql set search_path = '' as $$
+declare r public.game_rooms;
+begin
+  select * into r from public.game_rooms where id = p_room for update;
+  if not found then perform public._game_fail('not_member'); end if;
+  return r;
+end $$;
+
+create or replace function public.game_get_room(p_room uuid) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  u uuid := public._game_uid();
+  r public.game_rooms := public._game_visible_room(p_room, u);
+  my_deck text;
+begin
+  select name into my_deck from public.game_decks where room_id = p_room and user_id = u;
+  return jsonb_build_object(
+    'id', r.id, 'code', r.code, 'host_id', r.host_id, 'game_kind', r.game_kind, 'mode', r.mode,
+    'max_players', r.max_players, 'field_slots', r.field_slots, 'status', r.status, 'version', r.version,
+    'lobby_version', r.lobby_version, 'created_at', r.created_at, 'started_at', r.started_at,
+    'players', public._game_players_json(p_room), 'my_deck', my_deck,
+    'start_problem', case when r.status = 'lobby' then public._game_start_problem(r) end);
+end $$;
+
+-- Texto visible para otros jugadores: sin caracteres de control y con longitud máxima.
+create or replace function public._game_clean_text(p text, p_max int) returns text
+language sql immutable set search_path = '' as $$
+  select nullif(left(btrim(regexp_replace(coalesce(p, ''), '[[:cntrl:]]', '', 'g')), p_max), '')
+$$;
+
+create or replace function public._game_display_name(p_user uuid) returns text
+language sql stable security definer set search_path = '' as $$
+  select coalesce(public._game_clean_text(pr.display_name, 40), 'Jugador')
+    from (select 1) x left join public.profiles pr on pr.id = p_user
+$$;
+
+-- Identificador de carta del catálogo: letras, números, punto, guion y guion bajo (máx. 64).
+create or replace function public._game_valid_card_id(p text) returns boolean
+language sql immutable set search_path = '' as $$
+  select p is not null and p ~ '^[A-Za-z0-9._-]{1,64}$'
+$$;
+
+-- B3: modalidad y número de campos validados (antes, un valor fuera de rango devolvía el error crudo).
+create or replace function public._game_check_config(p_mode text, p_max_players int, p_field_slots int) returns int
+language plpgsql immutable set search_path = '' as $$
+declare maxp int;
+begin
+  if p_mode is null or p_mode not in ('1v1', 'ffa', '2v2') then perform public._game_fail('invalid_mode'); end if;
+  maxp := case p_mode when '1v1' then 2 when '2v2' then 4 else coalesce(p_max_players, 4) end;
+  if p_mode = 'ffa' and maxp not between 3 and 4 then perform public._game_fail('invalid_players'); end if;
+  if p_field_slots is not null and p_field_slots not between 1 and 6 then perform public._game_fail('invalid_slots'); end if;
+  return maxp;
+end $$;
+
+create or replace function public.game_create_room(p_mode text default '1v1', p_max_players int default null, p_field_slots int default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  u uuid := public._game_uid();
+  maxp int := public._game_check_config(p_mode, p_max_players, p_field_slots);
+  r public.game_rooms;
+  tries int := 0;
+begin
+  perform public._game_cleanup();
+  if (select count(*) from public.game_rooms where host_id = u and status in ('lobby', 'playing')) >= 3 then
+    perform public._game_fail('too_many_rooms');
+  end if;
+  loop
+    begin
+      insert into public.game_rooms (code, host_id, mode, max_players, field_slots)
+      values (public._game_new_code(), u, p_mode, maxp, coalesce(p_field_slots, case when maxp = 2 then 2 else maxp end))
+      returning * into r;
+      exit;
+    exception when unique_violation then
+      tries := tries + 1;
+      if tries > 5 then perform public._game_fail('code_generation_failed'); end if;
+    end;
+  end loop;
+  insert into public.game_players (room_id, user_id, display_name, seat, team)
+  values (r.id, u, public._game_display_name(u), 1, case when p_mode = '2v2' then 1 end);
+  return jsonb_build_object('id', r.id, 'code', r.code);
+end $$;
+
+create or replace function public.game_update_room(p_room uuid, p_mode text, p_max_players int default null, p_field_slots int default null)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  u uuid := public._game_uid();
+  r public.game_rooms := public._game_room_for_update(p_room);
+  maxp int;
+  active int;
+begin
+  perform public._game_require_member(p_room, u);
+  perform public._game_require_host(r, u);
+  if r.status <> 'lobby' then perform public._game_fail('not_in_lobby'); end if;
+  maxp := public._game_check_config(p_mode, p_max_players, p_field_slots);
+  select count(*) into active from public.game_players where room_id = p_room and status = 'active';
+  if active > maxp then perform public._game_fail('too_many_players'); end if;
+  if exists (select 1 from public.game_players where room_id = p_room and status = 'active' and seat > maxp) then
+    perform public._game_fail('seat_out_of_range');
+  end if;
+  update public.game_rooms set mode = p_mode, max_players = maxp,
+         field_slots = coalesce(p_field_slots, field_slots) where id = p_room;
+  update public.game_players set ready = false,
+         team = case when p_mode = '2v2' then coalesce(team, case when seat % 2 = 1 then 1 else 2 end) end
+   where room_id = p_room and status = 'active';
+  perform public._game_emit_lobby(p_room);
+end $$;
+
+-- B3: un asiento, equipo o estado nulo ya no se acepta en silencio (antes quedaba a null).
+create or replace function public.game_set_seat(p_room uuid, p_seat int, p_user uuid default null) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  u uuid := public._game_uid();
+  r public.game_rooms := public._game_room_for_update(p_room);
+  target uuid := coalesce(p_user, u);
+begin
+  perform public._game_require_member(p_room, u);
+  if target <> u then perform public._game_require_host(r, u); end if;
+  perform public._game_require_member(p_room, target);
+  if r.status <> 'lobby' then perform public._game_fail('not_in_lobby'); end if;
+  if p_seat is null or p_seat not between 1 and r.max_players then perform public._game_fail('invalid_seat'); end if;
+  if exists (select 1 from public.game_players where room_id = p_room and seat = p_seat and status <> 'kicked' and user_id <> target) then
+    perform public._game_fail('seat_taken');
+  end if;
+  update public.game_players set seat = p_seat, ready = false, updated_at = now() where room_id = p_room and user_id = target;
+  perform public._game_emit_lobby(p_room);
+end $$;
+
+create or replace function public.game_set_team(p_room uuid, p_team int, p_user uuid default null) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  u uuid := public._game_uid();
+  r public.game_rooms := public._game_room_for_update(p_room);
+  target uuid := coalesce(p_user, u);
+begin
+  perform public._game_require_member(p_room, u);
+  if target <> u then perform public._game_require_host(r, u); end if;
+  perform public._game_require_member(p_room, target);
+  if r.status <> 'lobby' then perform public._game_fail('not_in_lobby'); end if;
+  if r.mode <> '2v2' then perform public._game_fail('teams_not_enabled'); end if;
+  if p_team is null or p_team not in (1, 2) then perform public._game_fail('invalid_team'); end if;
+  update public.game_players set team = p_team, ready = false, updated_at = now() where room_id = p_room and user_id = target;
+  perform public._game_emit_lobby(p_room);
+end $$;
+
+create or replace function public.game_set_ready(p_room uuid, p_ready boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  u uuid := public._game_uid();
+  r public.game_rooms := public._game_room_for_update(p_room);
+  p public.game_players := public._game_require_member(p_room, u);
+begin
+  if r.status <> 'lobby' then perform public._game_fail('not_in_lobby'); end if;
+  if p_ready is null then perform public._game_fail('invalid_payload'); end if;
+  if p_ready and not p.has_deck then perform public._game_fail('deck_required'); end if;
+  if p_ready and p.seat is null then perform public._game_fail('seat_required'); end if;
+  update public.game_players set ready = p_ready, updated_at = now() where room_id = p_room and user_id = u;
+  perform public._game_emit_lobby(p_room);
+end $$;
+
+-- B4: los textos del mazo que verán los demás se validan (identificadores de carta y nombre).
+create or replace function public.game_select_deck(p_room uuid, p_deck uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  u uuid := public._game_uid();
+  r public.game_rooms := public._game_room_for_update(p_room);
+  d public.decks;
+  clean jsonb;
+begin
+  perform public._game_require_member(p_room, u);
+  if r.status <> 'lobby' then perform public._game_fail('not_in_lobby'); end if;
+  select * into d from public.decks where id = p_deck and user_id = u;
+  if not found then perform public._game_fail('deck_not_found'); end if;
+  if (d.legend is not null and not public._game_valid_card_id(d.legend))
+     or (d.champion is not null and not public._game_valid_card_id(d.champion)) then
+    perform public._game_fail('invalid_deck');
+  end if;
+  -- Normaliza: card_id válido, qty entera 1..99 y zona conocida. Es validación técnica, no de reglas.
+  if jsonb_typeof(d.cards) = 'array' and exists (
+       select 1 from jsonb_array_elements(d.cards) e
+        where jsonb_typeof(e -> 'card_id') <> 'string' or not public._game_valid_card_id(e ->> 'card_id')) then
+    perform public._game_fail('invalid_deck');
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object('card_id', e ->> 'card_id', 'qty', (e ->> 'qty')::int, 'zone', e ->> 'zone')), '[]'::jsonb)
+    into clean
+    from jsonb_array_elements(case when jsonb_typeof(d.cards) = 'array' then d.cards else '[]'::jsonb end) e
+   where (e ->> 'zone') in ('main', 'rune', 'battlefield', 'side')
+     and jsonb_typeof(e -> 'qty') = 'number' and (e ->> 'qty')::numeric between 1 and 99 and (e ->> 'qty')::numeric = floor((e ->> 'qty')::numeric);
+  if jsonb_array_length(clean) = 0 and d.legend is null and d.champion is null then
+    perform public._game_fail('deck_empty');
+  end if;
+  if (select coalesce(sum((e ->> 'qty')::int), 0) from jsonb_array_elements(clean) e) > 300 then
+    perform public._game_fail('deck_too_large');
+  end if;
+  insert into public.game_decks (room_id, user_id, source_deck_id, name, legend, champion, cards)
+  values (p_room, u, d.id, coalesce(public._game_clean_text(d.name, 80), 'Mazo'), d.legend, d.champion, clean)
+  on conflict (room_id, user_id) do update
+    set source_deck_id = excluded.source_deck_id, name = excluded.name, legend = excluded.legend,
+        champion = excluded.champion, cards = excluded.cards, created_at = now();
+  update public.game_players set has_deck = true, ready = false, updated_at = now() where room_id = p_room and user_id = u;
+  perform public._game_emit_lobby(p_room);
+end $$;
+
+revoke all on function public._game_clean_text(text, int), public._game_valid_card_id(text),
+  public._game_check_config(text, int, int) from public, anon, authenticated;
+
+-- B2: game_start ya no guarda snapshot (nunca se leían). Resto sin cambios.
+create or replace function public.game_start(p_room uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  u uuid := public._game_uid();
+  r public.game_rooms := public._game_room_for_update(p_room);
+  problem text;
+  d record;
+  m record;
+begin
+  perform public._game_require_member(p_room, u);
+  perform public._game_require_host(r, u);
+  if r.status <> 'lobby' then perform public._game_fail('not_in_lobby'); end if;
+  problem := public._game_start_problem(r);
+  if problem is not null then perform public._game_fail(problem); end if;
+
+  -- Los jugadores que salieron del lobby no participan.
+  delete from public.game_decks g using public.game_players p
+   where p.room_id = p_room and g.room_id = p_room and g.user_id = p.user_id and p.status = 'left';
+  delete from public.game_players where room_id = p_room and status = 'left';
+
+  for d in select g.* from public.game_decks g join public.game_players p on p.room_id = g.room_id and p.user_id = g.user_id
+            where g.room_id = p_room and p.status = 'active' loop
+    for m in select * from public.game_setup_map where game_kind = r.game_kind loop
+      insert into public.game_cards (room_id, owner_id, card_id, zone, zone_owner, pos, face_up, known_to)
+      select p_room, d.user_id, x.card_id, m.zone, d.user_id,
+             case when m.shuffle then random() else x.ord end, -- se re-baraja abajo con UUID aleatorios
+             m.face_up,
+             case when m.face_up or public._game_zone_vis(r.game_kind, m.zone) = 'hidden' then '{}'::uuid[] else array[d.user_id] end
+        from (
+          select d.legend as card_id, 0 as ord where m.deck_section = 'legend' and d.legend is not null
+          union all
+          select d.champion, 0 where m.deck_section = 'champion' and d.champion is not null
+          union all
+          select e ->> 'card_id', row_number() over () from jsonb_array_elements(d.cards) e
+                 cross join generate_series(1, (e ->> 'qty')::int)
+           where m.deck_section not in ('legend', 'champion') and e ->> 'zone' = m.deck_section
+        ) x;
+      if m.shuffle then
+        -- Barajado criptográficamente seguro: orden por UUID v4 aleatorio.
+        update public.game_cards c set pos = s.rn - 1
+          from (select id, row_number() over (order by gen_random_uuid()) rn from public.game_cards
+                 where room_id = p_room and zone_owner = d.user_id and zone = m.zone) s
+         where c.id = s.id;
+      else
+        perform public._game_renumber(p_room, d.user_id, m.zone);
+      end if;
+    end loop;
+  end loop;
+
+  update public.game_rooms set status = 'playing', started_at = now(), version = 1, last_activity_at = now() where id = p_room;
+  insert into public.game_actions (room_id, version, actor_id, client_action_id, type, summary)
+  values (p_room, 1, u, gen_random_uuid(), 'start', jsonb_build_object('mode', r.mode));
+  perform public._game_emit_lobby(p_room);
+  return jsonb_build_object('version', 1);
+end $$;
+
