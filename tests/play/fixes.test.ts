@@ -101,7 +101,7 @@ d('B*: validaciones y errores controlados', () => {
     const mine = (await rpc(a, 'game_get_room', { p_room: r.id })).my_deck as string
     expect(mine.startsWith('Mi mazo')).toBe(true)
     expect(mine.length).toBeLessThanOrEqual(80)
-    expect(/[\u0000-\u001f]/.test(mine)).toBe(false)
+    expect([...mine].every((ch) => ch.charCodeAt(0) >= 32)).toBe(true) // sin caracteres de control
   })
 
   it('B6: mulligan con el mazo casi vacío no vuelve a robar las cartas devueltas', async () => {
