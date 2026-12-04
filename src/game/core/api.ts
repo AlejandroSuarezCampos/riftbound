@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { GameError, errorText, toGameError } from './errors'
-import type { ActResult, ActionType, GameMode, LogEntry, MyRoom, RoomInfo, TableView } from './types'
+import type { ActResult, ActionType, GameMode, LogEntry, MyRoom, RoomInfo, SyncResult, TableView } from './types'
 
 /**
  * Acceso a las funciones RPC de mesas. Ninguna escribe directamente en tablas: todas las
@@ -69,6 +69,10 @@ export class GameApi {
   }
   getView(room: string) {
     return this.call<TableView>('game_get_view', { p_room: room })
+  }
+  /** Cambios desde la versión `after` (o la vista completa si hace falta), filtrados para este jugador. */
+  sync(room: string, after: number) {
+    return this.call<SyncResult>('game_sync', { p_room: room, p_after: after })
   }
   history(room: string, after = 0) {
     return this.call<LogEntry[]>('game_history', { p_room: room, p_after: after, p_limit: 500 })

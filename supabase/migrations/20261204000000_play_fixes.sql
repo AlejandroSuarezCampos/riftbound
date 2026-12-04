@@ -356,8 +356,9 @@ begin
      where room_id = p_room and type <> 'undo' and type <> 'start' and undone_by is null
      order by version desc limit 1;
     if not found then perform public._game_fail('nothing_to_undo'); end if;
-    if exists (select 1 from public.game_actions where room_id = p_room and version > target.version and type <> 'undo' and undone_by is null) then
-      perform public._game_fail('undo_blocked');
+    -- M2: el cliente indica qué acción quiere deshacer; si ya no es la última, no se deshace otra.
+    if p_payload ? 'of' and jsonb_typeof(p_payload -> 'of') <> 'null' and (p_payload ->> 'of')::bigint <> target.version then
+      perform public._game_fail('undo_state_changed');
     end if;
     if target.actor_id <> u then perform public._game_fail('undo_not_yours'); end if;
     if not target.reversible or target.inverse is null then perform public._game_fail('not_reversible'); end if;
@@ -428,9 +429,96 @@ begin
     players_changed);
 
   return jsonb_build_object('v', vers, 'result', result - '_zones',
+    'log', jsonb_build_object('v', vers, 'actor', u, 'type', p_type, 'summary', summary, 'reversible', reversible,
+                              'undone', false, 'undo_of', (select version from public.game_actions where id = undo_id), 'at', now()),
     'zones', public._game_zones_json(p_room, r.game_kind, zones, u),
     'players', case when players_changed then public._game_players_json(p_room) end);
 exception when data_exception then
   -- Números o ids mal formados en el payload: error controlado, sin detalles internos.
   perform public._game_fail('invalid_payload');
 end $$;
+
+-- ============================================================== A1: Realtime solo avisa
+
+-- El evento ya no lleva datos: solo la versión. Cada cliente pide su vista con game_sync(), así
+-- un mensaje Realtime (aunque alguien consiguiera falsificarlo) nunca puede imponer un estado.
+create or replace function public._game_emit_delta(p_room uuid, p_kind text, p_version bigint, p_zones jsonb, p_log jsonb, p_players boolean) returns void
+language plpgsql set search_path = '' as $$
+declare pl record;
+begin
+  for pl in select user_id from public.game_players where room_id = p_room and status = 'active' loop
+    perform realtime.send(jsonb_build_object('v', p_version), 'delta', 'game:' || p_room::text || ':' || pl.user_id::text, true);
+  end loop;
+end $$;
+
+-- Vista completa (STABLE: todas las lecturas usan la misma instantánea de la base de datos).
+create or replace function public._game_full_view(r public.game_rooms, p_viewer uuid) returns jsonb
+language plpgsql stable set search_path = '' as $$
+declare zones jsonb;
+begin
+  select coalesce(jsonb_agg(jsonb_build_object('o', o, 'z', z)), '[]'::jsonb) into zones from (
+    select p.user_id::text o, zd.zone z from public.game_players p
+      join public.game_zone_defs zd on zd.game_kind = r.game_kind and zd.scope = 'player'
+     where p.room_id = r.id and p.seat is not null and p.status <> 'kicked'
+    union all
+    select '', zd.zone from public.game_zone_defs zd where zd.game_kind = r.game_kind and zd.scope = 'shared'
+  ) x;
+  return jsonb_build_object('v', r.version, 'status', r.status, 'players', public._game_players_json(r.id),
+                            'zones', public._game_zones_json(r.id, r.game_kind, zones, p_viewer));
+end $$;
+
+create or replace function public._game_log(p_room uuid, p_after bigint, p_limit int) returns jsonb
+language sql stable set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('v', a.version, 'actor', a.actor_id, 'type', a.type, 'summary', a.summary,
+           'reversible', a.reversible, 'undone', a.undone_by is not null, 'undo_of', a.undo_of, 'at', a.created_at) order by a.version), '[]'::jsonb)
+    from (select * from public.game_actions where room_id = p_room and version > coalesce(p_after, 0)
+           order by version desc limit least(greatest(coalesce(p_limit, 200), 1), 500)) a
+$$;
+
+-- Sala visible para el usuario: mismo error si no existe o si no es miembro (B8).
+create or replace function public._game_visible_room(p_room uuid, p_user uuid) returns public.game_rooms
+language plpgsql stable set search_path = '' as $$
+declare r public.game_rooms;
+begin
+  select * into r from public.game_rooms where id = p_room;
+  if not found or not exists (select 1 from public.game_players where room_id = p_room and user_id = p_user and status = 'active') then
+    perform public._game_fail('not_member');
+  end if;
+  return r;
+end $$;
+
+create or replace function public.game_get_view(p_room uuid) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  return public._game_full_view(public._game_visible_room(p_room, public._game_uid()), auth.uid());
+end $$;
+
+create or replace function public.game_history(p_room uuid, p_after bigint default 0, p_limit int default 200) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform public._game_visible_room(p_room, public._game_uid());
+  return public._game_log(p_room, p_after, p_limit);
+end $$;
+
+-- Sincronización incremental: zonas que han cambiado después de p_after (ya filtradas para quien
+-- pregunta), jugadores, estado e historial nuevo. Si el cliente está muy atrasado, vista completa.
+create or replace function public.game_sync(p_room uuid, p_after bigint) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  u uuid := public._game_uid();
+  r public.game_rooms := public._game_visible_room(p_room, u);
+  zones jsonb;
+begin
+  if p_after is null or p_after < 1 or p_after > r.version or r.version - p_after > 200 then
+    return public._game_full_view(r, u) || jsonb_build_object('full', true, 'log', public._game_log(p_room, p_after, 500));
+  end if;
+  select coalesce(jsonb_agg(distinct e), '[]'::jsonb) into zones
+    from public.game_actions a, jsonb_array_elements(coalesce(a.result -> '_zones', '[]'::jsonb)) e
+   where a.room_id = p_room and a.version > p_after;
+  return jsonb_build_object('v', r.version, 'status', r.status, 'full', false, 'players', public._game_players_json(p_room),
+                            'zones', public._game_zones_json(p_room, r.game_kind, zones, u), 'log', public._game_log(p_room, p_after, 500));
+end $$;
+
+revoke all on function public._game_full_view(public.game_rooms, uuid), public._game_log(uuid, bigint, int),
+  public._game_visible_room(uuid, uuid), public.game_sync(uuid, bigint) from public, anon, authenticated;
+grant execute on function public.game_sync(uuid, bigint) to authenticated;

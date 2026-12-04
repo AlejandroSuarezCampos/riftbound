@@ -345,18 +345,29 @@ d('modalidades y reconexión', () => {
     expect(await rpcError(x, 'game_join_room', { p_code: code })).toContain('game_in_progress')
   })
 
-  it('los eventos llevan versión y bastan para reconstruir el estado', async () => {
+  it('los eventos solo avisan de la versión y game_sync basta para reconstruir el estado', async () => {
     const { room, users } = await startedRoom('1v1', 2)
     const [a, b] = users
     const lb = await listen(b, `game:${room}:${b.id}`)
+    const start = (await view(b, room)).v
     await act(a, room, 'draw', { count: 2, to: 'base' })
     await act(a, room, 'tap', { cards: [] }).catch(() => {}) // inválida: no genera evento
     await act(b, room, 'draw', { count: 1 })
     await waitFor(() => lb.got.length >= 2)
+    // A1: el evento no lleva datos de la mesa, solo la versión.
+    // (Realtime añade su propio `id` de mensaje; aparte de eso solo viaja `v`.)
     expect(lb.got.map((m) => m.payload.v)).toEqual([2, 3])
-    const fromEvents = lb.got[0].payload.zones.find((z: any) => z.z === 'base' && z.o === a.id)
-    expect(fromEvents.cards).toEqual(zone(await view(b, room), a.id, 'base').cards)
-    expect(lb.got[0].payload.log).toMatchObject({ v: 2, actor: a.id, type: 'draw' })
+    expect(lb.got.every((m) => Object.keys(m.payload).every((k) => k === 'v' || k === 'id'))).toBe(true)
+    const s = await rpc(b, 'game_sync', { p_room: room, p_after: start })
+    expect(s).toMatchObject({ v: 3, full: false })
+    const full = await view(b, room)
+    for (const z of s.zones) expect(z).toEqual(zone(full, z.o, z.z))
+    expect(s.zones.map((z: any) => `${z.o ?? ''}|${z.z}`).sort()).toEqual([`${a.id}|base`, `${a.id}|deck`, `${b.id}|deck`, `${b.id}|hand`].sort())
+    expect(s.log.map((e: any) => [e.v, e.actor, e.type])).toEqual([[2, a.id, 'draw'], [3, b.id, 'draw']])
+    // Sin cambios nuevos: respuesta vacía. Muy atrasado o versión inventada: vista completa.
+    expect((await rpc(b, 'game_sync', { p_room: room, p_after: 3 })).zones).toEqual([])
+    expect((await rpc(b, 'game_sync', { p_room: room, p_after: 999 })).full).toBe(true)
+    expect((await rpc(b, 'game_sync', { p_room: room, p_after: 0 })).full).toBe(true)
     await lb.close()
   })
 })

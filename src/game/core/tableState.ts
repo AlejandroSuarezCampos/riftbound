@@ -1,4 +1,4 @@
-import type { CardView, Delta, LogEntry, PlayerInfo, TableView, ZoneView } from './types'
+import type { CardView, Delta, LogEntry, PlayerInfo, SyncResult, TableView, ZoneView } from './types'
 
 /**
  * Estado de la mesa en el cliente: solo representa lo que el servidor ha confirmado.
@@ -70,6 +70,19 @@ export function applyDelta(s: TableState, d: Delta): TableState {
     seen: s.seen.includes(d.v) ? s.seen : [...s.seen, d.v],
     log: d.log ? mergeLog(s.log, [d.log]) : s.log,
   }
+}
+
+/**
+ * Respuesta de game_sync: el servidor ha devuelto todo lo que cambió hasta `res.v`, así que a partir
+ * de ahí no falta ninguna versión anterior (la base avanza). Las zonas que ya tengamos más nuevas
+ * (por la respuesta a una acción propia que llegó antes) se conservan.
+ */
+export function applySync(s: TableState, res: SyncResult): TableState {
+  if (res.full) return applyView(s, res, mergeLog(s.log, res.log))
+  if (res.v < s.base) return s
+  const next = applyDelta({ ...s, base: Math.min(s.base, res.v - 1) }, { v: res.v, zones: res.zones, players: res.players })
+  const base = Math.max(s.base, res.v)
+  return { ...next, base, status: res.status, seen: next.seen.filter((x) => x > base), log: mergeLog(next.log, res.log) }
 }
 
 /** Versiones que deberían haber llegado y no lo han hecho. */

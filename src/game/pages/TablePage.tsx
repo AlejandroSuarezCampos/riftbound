@@ -42,7 +42,11 @@ export default function TablePage({ api, sb, room, online, roomConn }: { api: Ga
   const nav = useNavigate()
   const me = user!.id
   const layout = LAYOUTS[room.game_kind] ?? LAYOUTS.riftbound
-  const { state, conn, pending, error, act, reload } = useTable(api, sb, room.id, me, true)
+  const { state, conn, pending, error, act, sync, reload } = useTable(api, sb, room.id, me, true)
+  // Cambios fuera de las acciones (alguien sale, vuelve o es expulsado): se sincroniza la mesa.
+  useEffect(() => {
+    sync()
+  }, [room.lobby_version, sync])
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [menuCard, setMenuCard] = useState<CardView | null>(null)
   const [zoneMenu, setZoneMenu] = useState<{ owner: string | null; zone: string } | null>(null)
@@ -152,7 +156,7 @@ export default function TablePage({ api, sb, room, online, roomConn }: { api: Ga
         setSelected((cur) => (cur.size ? new Set() : cur))
         setAttachFrom(null)
       } else if ((e.key === 'g' || e.key === 'G') && selected.size) run('tap', { cards: [...selected] })
-      else if (e.key === 'z' && (e.ctrlKey || e.metaKey) && undoEntry) run('undo', {}, 'Acción deshecha')
+      else if (e.key === 'z' && (e.ctrlKey || e.metaKey) && undoEntry) run('undo', { of: undoEntry?.v }, 'Acción deshecha')
     }
     window.addEventListener('keydown', on)
     return () => window.removeEventListener('keydown', on)
@@ -252,7 +256,7 @@ export default function TablePage({ api, sb, room, online, roomConn }: { api: Ga
             {!readOnly && isPlayer && (
               <>
                 <button className="btn sm" onClick={() => run('draw', { count: 1 })} title="Robar 1">Robar</button>
-                <button className="btn sm" disabled={!undoEntry} onClick={() => run('undo', {}, 'Acción deshecha')} title="Deshacer (Ctrl+Z)">Deshacer</button>
+                <button className="btn sm" disabled={!undoEntry} onClick={() => run('undo', { of: undoEntry?.v }, 'Acción deshecha')} title="Deshacer (Ctrl+Z)">Deshacer</button>
               </>
             )}
             <button className="btn sm" onClick={() => setShowLog(true)}>Historial</button>
@@ -333,7 +337,7 @@ export default function TablePage({ api, sb, room, online, roomConn }: { api: Ga
           <CardPreview card={menuCard} onClose={() => setMenuCard(null)} />
         ))}
       {zoneMenu && <ZoneMenu owner={zoneMenu.owner} zone={zoneMenu.zone} onClose={() => setZoneMenu(null)} run={run} />}
-      {showLog && <HistoryPanel log={state.log} onClose={() => setShowLog(false)} canUndo={!!undoEntry && !readOnly} onUndo={() => run('undo', {}, 'Acción deshecha')} />}
+      {showLog && <HistoryPanel log={state.log} onClose={() => setShowLog(false)} canUndo={!!undoEntry && !readOnly} onUndo={() => run('undo', { of: undoEntry?.v }, 'Acción deshecha')} />}
     </Ctx.Provider>
   )
 }

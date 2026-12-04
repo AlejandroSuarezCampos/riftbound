@@ -93,6 +93,7 @@ export interface TableView {
   zones: ZoneView[]
 }
 
+/** Cambios confirmados por el servidor (respuesta a una acción propia o a game_sync). */
 export interface Delta {
   v: number
   zones?: ZoneView[]
@@ -100,12 +101,27 @@ export interface Delta {
   log?: LogEntry
 }
 
+/**
+ * Lo único que llega por Realtime: un aviso de que la mesa va por la versión `v`. No lleva datos;
+ * el cliente pide los cambios con game_sync, así un mensaje falso no puede imponer ningún estado.
+ */
+export interface Hint {
+  v: number
+}
+
+export interface SyncResult extends TableView {
+  /** true si el servidor ha devuelto la vista completa en lugar de solo lo que ha cambiado */
+  full: boolean
+  log: LogEntry[]
+}
+
 export interface ActResult {
   v: number
   duplicate?: boolean
   result?: Record<string, any>
   zones: ZoneView[]
-  players?: PlayerInfo[]
+  players?: PlayerInfo[] | null
+  log?: LogEntry
 }
 
 export type ActionType =

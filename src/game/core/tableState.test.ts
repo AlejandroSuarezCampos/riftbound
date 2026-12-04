@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyDelta, applyView, fromView, mergeLog, missing, orderedCards, undoable, zoneOf } from './tableState'
+import { applyDelta, applySync, applyView, fromView, mergeLog, missing, orderedCards, undoable, zoneOf } from './tableState'
 import type { LogEntry, TableView } from './types'
 
 const view = (v: number, n = 1): TableView => ({
@@ -64,4 +64,33 @@ describe('tableState', () => {
     ]
     expect(orderedCards({ o: 'a', z: 'base', n: 3, cards }).map((c) => c.id)).toEqual(['u', 'e', 'w'])
   })
+
+  it('game_sync incremental avanza la base, rellena huecos y conserva zonas más nuevas', () => {
+    let s = fromView(view(5))
+    s = applyDelta(s, { v: 9, zones: [{ o: 'a', z: 'hand', n: 7, cards: [] }] }) // respuesta propia, versión 9
+    expect(missing(s)).toEqual([6, 7, 8])
+    s = applySync(s, {
+      v: 8, status: 'playing', full: false, players: [],
+      zones: [{ o: 'a', z: 'hand', n: 2, cards: [] }, { o: 'b', z: 'hand', n: 5, cards: [] }],
+      log: [log(6, 'b'), log(7, 'b'), log(8, 'b')],
+    })
+    expect(missing(s)).toEqual([]) // la sincronización cubre hasta la 8 y la 9 ya estaba
+    expect(zoneOf(s, 'a', 'hand')!.n).toBe(7) // la zona de la versión 9 no se pisa con la 8
+    expect(zoneOf(s, 'b', 'hand')!.n).toBe(5)
+    expect(s.log.map((e) => e.v)).toEqual([6, 7, 8])
+    expect(s.base).toBe(8)
+    expect(s.v).toBe(9)
+  })
+
+  it('una respuesta de game_sync antigua no retrocede la mesa; la completa la sustituye', () => {
+    let s = fromView(view(10))
+    const before = s
+    s = applySync(s, { v: 4, status: 'playing', full: false, players: [], zones: [{ o: 'a', z: 'hand', n: 99, cards: [] }], log: [] })
+    expect(s).toBe(before)
+    s = applySync(s, { ...view(12, 3), full: true, log: [log(11), log(12)] })
+    expect(zoneOf(s, 'a', 'hand')!.n).toBe(3)
+    expect(s.base).toBe(12)
+    expect(s.log.map((e) => e.v)).toEqual([11, 12])
+  })
 })
+
