@@ -1,13 +1,12 @@
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { GameApi } from './api'
-import { GameError, errorText, toGameError } from './errors'
-import { applyDelta, applySync, applyView, fromView, missing, undoable, type TableState } from './tableState'
-import { STRICT_ACTIONS, type ActResult, type ActionType, type Hint, type RoomInfo } from './types'
+import { runAction } from './actFlow'
+import { GameError, toGameError } from './errors'
+import { applyDelta, applySync, applyView, fromView, missing, type TableState } from './tableState'
+import type { ActResult, ActionType, Hint, RoomInfo } from './types'
 
 export type ConnState = 'connecting' | 'online' | 'offline'
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /** Suscribe un canal privado; devuelve la función para cerrarlo. */
 async function openChannel(sb: SupabaseClient, topic: string, setup: (ch: RealtimeChannel) => void, onStatus: (s: string) => void, presenceKey?: string) {
@@ -252,38 +251,16 @@ export function useTable(api: GameApi, sb: SupabaseClient, roomId: string, me: s
     async (type: ActionType, payload: Record<string, unknown> = {}): Promise<ActResult> => {
       // El mismo id en todos los reintentos: si el servidor ya aplicó la acción, no la repite.
       const id = crypto.randomUUID()
-      let expected = STRICT_ACTIONS.has(type) ? (stateRef.current?.v ?? null) : null
-      let conflicts = 0
       setPending((n) => n + 1)
       try {
-        for (let attempt = 0; ; attempt++) {
-          try {
-            const res = await api.act(roomId, id, expected, type, payload)
-            commit((s) => (s ? applyDelta(s, { v: res.v, zones: res.zones, players: res.players ?? undefined, log: res.log }) : s))
-            return res
-          } catch (e) {
-            const ge = toGameError(e)
-            if (ge.retryable && attempt < 3) {
-              await sleep(500 * (attempt + 1))
-              continue
-            }
-            // Conflicto de versión (otro jugador actuó a la vez): el servidor no ha aplicado nada.
-            // Se recupera el estado autoritativo y se repite, solo si la acción sigue teniendo sentido.
-            if (ge.code === 'version_conflict' && conflicts < 3) {
-              conflicts++
-              await sync()
-              const s = stateRef.current
-              if (type === 'undo') {
-                const target = s ? undoable(s.log, me) : null
-                if (!target || target.v !== payload.of) throw new GameError('undo_state_changed', errorText('undo_state_changed'))
-              }
-              expected = s?.v ?? null
-              continue
-            }
-            if (['card_not_found', 'undo_state_changed', 'not_your_card', 'card_not_in_hand'].includes(ge.code)) sync()
-            throw ge
-          }
-        }
+        const res = await runAction(type, payload, {
+          send: (expected) => api.act(roomId, id, expected, type, payload),
+          sync,
+          state: () => stateRef.current,
+          me,
+        })
+        commit((s) => (s ? applyDelta(s, { v: res.v, zones: res.zones, players: res.players ?? undefined, log: res.log }) : s))
+        return res
       } finally {
         setPending((n) => n - 1)
       }

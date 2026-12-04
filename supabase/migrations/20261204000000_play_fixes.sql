@@ -522,3 +522,54 @@ end $$;
 revoke all on function public._game_full_view(public.game_rooms, uuid), public._game_log(uuid, bigint, int),
   public._game_visible_room(uuid, uuid), public.game_sync(uuid, bigint) from public, anon, authenticated;
 grant execute on function public.game_sync(uuid, bigint) to authenticated;
+
+-- ============================================================== M1: expulsar en plena partida
+
+-- Registra una acción del sistema/anfitrión fuera de game_act (no reversible) y avisa a los jugadores.
+create or replace function public._game_record(r public.game_rooms, p_actor uuid, p_type text, p_summary jsonb, p_zones jsonb) returns bigint
+language plpgsql set search_path = '' as $$
+declare vers bigint := r.version + 1;
+begin
+  update public.game_rooms set version = vers, last_activity_at = now() where id = r.id;
+  insert into public.game_actions (room_id, version, actor_id, client_action_id, type, summary, reversible, result)
+  values (r.id, vers, p_actor, gen_random_uuid(), p_type, p_summary, false, jsonb_build_object('_zones', p_zones));
+  perform public._game_emit_delta(r.id, r.game_kind, vers, p_zones, null, true);
+  return vers;
+end $$;
+
+create or replace function public.game_kick(p_room uuid, p_user uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  u uuid := public._game_uid();
+  r public.game_rooms := public._game_room_for_update(p_room);
+  c public.game_cards;
+  zones jsonb := '[]'::jsonb;
+  n int := 0;
+begin
+  perform public._game_require_member(p_room, u);
+  perform public._game_require_host(r, u);
+  if p_user is null then perform public._game_fail('player_not_found'); end if;
+  if p_user = u then perform public._game_fail('cannot_kick_self'); end if;
+  update public.game_players set status = 'kicked', ready = false,
+         seat = case when r.status = 'lobby' then null else seat end, updated_at = now()
+   where room_id = p_room and user_id = p_user and status <> 'kicked';
+  if not found then perform public._game_fail('player_not_found'); end if;
+  if r.status = 'lobby' then delete from public.game_decks where room_id = p_room and user_id = p_user; end if;
+  if r.status = 'playing' then
+    -- Nadie más puede mover sus cartas: las del campo compartido van a su descarte (las que estaban
+    -- boca abajo siguen ocultas y reciben un id nuevo). Su zona deja de mostrarse en la mesa.
+    for c in select * from public.game_cards g
+              where g.room_id = p_room and g.owner_id = p_user and g.zone_owner is null
+              order by g.slot, g.pos for update loop
+      zones := zones || public._game_zone_key(null, c.zone);
+      perform public._game_place(c, r.game_kind, 'trash', p_user, 0, 1e9 + n, case when c.face_up then 'up' else 'down' end);
+      n := n + 1;
+    end loop;
+    zones := (select coalesce(jsonb_agg(distinct e), '[]'::jsonb) from jsonb_array_elements(zones || public._game_zone_key(p_user, 'trash')) e);
+    perform public._game_renumber(p_room, p_user, 'trash');
+    perform public._game_record(r, u, 'kick', jsonb_build_object('user', p_user, 'n', n), zones);
+  end if;
+  perform public._game_emit_lobby(p_room);
+end $$;
+
+revoke all on function public._game_record(public.game_rooms, uuid, text, jsonb, jsonb) from public, anon, authenticated;

@@ -46,6 +46,10 @@ export function describe(e: LogEntry, layout: TableLayout, players: PlayerInfo[]
       return `${who}: marcador a ${s.value}`
     case 'roll':
       return s.sides === 2 ? `${who} lanza una moneda: ${s.value === 1 ? 'cara' : 'cruz'}` : `${who} tira un dado de ${s.sides}: ${s.value}`
+    case 'kick': {
+      const name = players.find((p) => p.user_id === s.user)?.name ?? 'un jugador'
+      return `${who} expulsa a ${name}${s.n ? `: ${n(s.n, 'carta suya sale', 'cartas suyas salen')} del campo a su descarte` : ''}`
+    }
     case 'undo':
       return `${who} deshace su acción #${s.of}`
     default:
