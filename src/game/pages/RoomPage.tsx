@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { useMemo } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Empty, Spinner } from '../../components/ui'
 import { useStore } from '../../store'
@@ -11,7 +12,8 @@ import TablePage from './TablePage'
 export default function RoomPage({ api, sb }: { api: GameApi; sb: SupabaseClient }) {
   const { id = '' } = useParams()
   const { user } = useStore()
-  const { room, error, online, conn, refresh } = useRoom(api, sb, id, user!.id)
+  const bus = useMemo(() => new EventTarget(), [id])
+  const { room, error, online, conn, refresh } = useRoom(api, sb, id, user!.id, bus)
 
   if (error && (!room || error.code === 'not_member'))
     return (
@@ -31,5 +33,5 @@ export default function RoomPage({ api, sb }: { api: GameApi; sb: SupabaseClient
       </div>
     )
   if (room.status === 'lobby') return <Lobby api={api} room={room} online={online} conn={conn} refresh={refresh} />
-  return <TablePage api={api} sb={sb} room={room} online={online} roomConn={conn} />
+  return <TablePage api={api} bus={bus} room={room} online={online} roomConn={conn} />
 }

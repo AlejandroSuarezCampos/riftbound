@@ -629,3 +629,13 @@ begin
 end $$;
 
 revoke all on function public.game_maintenance(interval) from public, anon, authenticated;
+
+-- M5: un solo aviso por acción en el canal de la sala (solo miembros activos pueden escucharlo).
+-- Antes se enviaba uno por jugador al canal privado game:<sala>:<usuario>; con varias partidas a
+-- la vez eso agotaba el límite de mensajes por segundo de Realtime (too_many_requests) y se perdían
+-- avisos. Como el aviso ya no lleva datos (A1), no hace falta un canal por jugador.
+create or replace function public._game_emit_delta(p_room uuid, p_kind text, p_version bigint, p_zones jsonb, p_log jsonb, p_players boolean) returns void
+language plpgsql set search_path = '' as $$
+begin
+  perform realtime.send(jsonb_build_object('v', p_version), 'delta', 'game:' || p_room::text, true);
+end $$;

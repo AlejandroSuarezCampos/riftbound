@@ -36,7 +36,14 @@ function useResync(cb: () => void) {
  * Sala: datos del lobby, presencia (quién está conectado) y avisos de cambios.
  * El canal de la sala solo transporta avisos sin datos y la presencia; los datos se piden por RPC.
  */
-export function useRoom(api: GameApi, sb: SupabaseClient, roomId: string, me: string) {
+/**
+ * Bus de avisos del canal de la sala para la mesa: 'delta' (detail = { v }) cuando hay una versión
+ * nueva y 'subscribed' cuando el canal (re)conecta. Un único canal por sala para presencia, avisos
+ * del lobby y avisos de la mesa: un solo mensaje Realtime por acción, sea cual sea el nº de jugadores.
+ */
+export type HintBus = EventTarget
+
+export function useRoom(api: GameApi, sb: SupabaseClient, roomId: string, me: string, bus?: HintBus) {
   const [room, setRoom] = useState<RoomInfo | null>(null)
   const [error, setError] = useState<GameError | null>(null)
   const [online, setOnline] = useState<Set<string>>(new Set())
@@ -77,6 +84,7 @@ export function useRoom(api: GameApi, sb: SupabaseClient, roomId: string, me: st
         (c) => {
           c.on('presence', { event: 'sync' }, () => setOnline(new Set(Object.keys(c.presenceState()))))
           c.on('broadcast', { event: 'lobby' }, soon)
+          c.on('broadcast', { event: 'delta' }, (m) => bus?.dispatchEvent(new CustomEvent('delta', { detail: m.payload })))
         },
         (status) => {
           if (closed) return
@@ -84,6 +92,7 @@ export function useRoom(api: GameApi, sb: SupabaseClient, roomId: string, me: st
             setConn('online')
             ch?.track({ at: Date.now() })
             refresh()
+            bus?.dispatchEvent(new Event('subscribed'))
           } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
             setConn('offline')
             // Reintenta con un canal nuevo (p. ej. tras volver a entrar o si caducó el token).
@@ -108,7 +117,7 @@ export function useRoom(api: GameApi, sb: SupabaseClient, roomId: string, me: st
       clearInterval(poll)
       if (ch) sb.removeChannel(ch)
     }
-  }, [member, sb, roomId, me, refresh, soon])
+  }, [member, sb, roomId, me, refresh, soon, bus])
 
   return { room, error, online, conn, refresh }
 }
@@ -119,9 +128,8 @@ export function useRoom(api: GameApi, sb: SupabaseClient, roomId: string, me: st
  * servidor. Realtime solo avisa ("la mesa va por la versión v"); los cambios se piden siempre con
  * game_sync, que devuelve únicamente lo que este jugador puede ver.
  */
-export function useTable(api: GameApi, sb: SupabaseClient, roomId: string, me: string, enabled: boolean) {
+export function useTable(api: GameApi, bus: HintBus, roomId: string, me: string, enabled: boolean) {
   const [state, setState] = useState<TableState | null>(null)
-  const [conn, setConn] = useState<ConnState>('connecting')
   const [pending, setPending] = useState(0)
   const [error, setError] = useState<GameError | null>(null)
   // Fuente de verdad síncrona: así un reintento lee el estado recién sincronizado sin esperar a React.
@@ -192,48 +200,24 @@ export function useTable(api: GameApi, sb: SupabaseClient, roomId: string, me: s
 
   useEffect(() => {
     if (!enabled) return
-    let ch: RealtimeChannel | null = null
-    let closed = false
-    let retry: ReturnType<typeof setTimeout> | undefined
-    const onHint = (payload: unknown) => {
+    const onHint = (e: Event) => {
       // El aviso no se aplica: como mucho provoca una sincronización (un aviso falso no cambia nada).
-      const v = Number((payload as Hint | null)?.v)
+      const v = Number(((e as CustomEvent).detail as Hint | null)?.v)
       const s = stateRef.current
       if (!Number.isSafeInteger(v) || v < 1) return
       if (!s || v > s.v || missing(s).length) sync()
     }
-    const connect = async () => {
-      ch = await openChannel(
-        sb,
-        `game:${roomId}:${me}`,
-        (c) => c.on('broadcast', { event: 'delta' }, (m) => onHint(m.payload)),
-        (status) => {
-          if (closed) return
-          if (status === 'SUBSCRIBED') {
-            setConn('online')
-            sync() // al (re)conectar, recupera lo que se haya perdido
-          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-            setConn('offline')
-            clearTimeout(retry)
-            retry = setTimeout(() => {
-              if (closed) return
-              if (ch) sb.removeChannel(ch)
-              connect()
-            }, 4000)
-          }
-        },
-      )
-      if (closed && ch) sb.removeChannel(ch)
-    }
-    connect()
+    const onSubscribed = () => sync() // al (re)conectar, recupera lo que se haya perdido
+    bus.addEventListener('delta', onHint)
+    bus.addEventListener('subscribed', onSubscribed)
     return () => {
-      closed = true
-      clearTimeout(retry)
-      if (ch) sb.removeChannel(ch)
+      bus.removeEventListener('delta', onHint)
+      bus.removeEventListener('subscribed', onSubscribed)
     }
-  }, [enabled, sb, roomId, me, sync])
+  }, [enabled, bus, sync])
 
-  // Si falta alguna versión durante más de 2 s, se sincroniza; y cada 15 s por si se perdió un aviso.
+  // Si falta alguna versión durante más de 1 s (p. ej. un aviso perdido), se sincroniza; y cada 15 s
+  // por si se perdió el último aviso.
   useEffect(() => {
     if (!enabled) return
     let last = ''
@@ -241,9 +225,9 @@ export function useTable(api: GameApi, sb: SupabaseClient, roomId: string, me: s
     const t = setInterval(() => {
       const s = stateRef.current
       const gap = s ? missing(s).join(',') : ''
-      if ((gap && gap === last) || ++ticks % 8 === 0) sync()
+      if ((gap && gap === last) || ++ticks % 15 === 0) sync()
       last = gap
-    }, 2000)
+    }, 1000)
     return () => clearInterval(t)
   }, [enabled, sync])
 
@@ -268,5 +252,5 @@ export function useTable(api: GameApi, sb: SupabaseClient, roomId: string, me: s
     [api, roomId, me, commit, sync],
   )
 
-  return { state, conn, pending, error, act, sync, reload: load }
+  return { state, pending, error, act, sync, reload: load }
 }

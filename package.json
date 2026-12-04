@@ -12,7 +12,8 @@
     "test:e2e": "node tests/e2e/play.e2e.cjs",
     "preview": "vite preview",
     "data": "node scripts/build-data.mjs",
-    "data:prices": "node scripts/build-data.mjs --prices"
+    "data:prices": "node scripts/build-data.mjs --prices",
+    "test:load": "LOAD_TEST=1 vitest run tests/load --silent=false"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.0",

@@ -115,9 +115,10 @@ d('privacidad', () => {
   it('nadie recibe cartas ocultas ajenas: vistas, respuestas, historial y Realtime', async () => {
     const { room, users } = await startedRoom('1v1', 2)
     const [a, b] = users
-    const lb = await listen(b, `game:${room}:${b.id}`)
+    // Los avisos de la mesa viajan por el canal de la sala (privado, solo miembros).
+    const lb = await listen(b, `game:${room}`)
     expect(lb.status).toBe('SUBSCRIBED')
-    const la = await listen(a, `game:${room}:${a.id}`)
+    const la = await listen(a, `game:${room}`)
 
     const drawn = await act(a, room, 'draw', { count: 4 })
     const hand = drawn.zones.find((z: any) => z.z === 'hand')
@@ -348,12 +349,13 @@ d('modalidades y reconexión', () => {
   it('los eventos solo avisan de la versión y game_sync basta para reconstruir el estado', async () => {
     const { room, users } = await startedRoom('1v1', 2)
     const [a, b] = users
-    const lb = await listen(b, `game:${room}:${b.id}`)
+    const lb = await listen(b, `game:${room}`)
     const start = (await view(b, room)).v
     await act(a, room, 'draw', { count: 2, to: 'base' })
     await act(a, room, 'tap', { cards: [] }).catch(() => {}) // inválida: no genera evento
     await act(b, room, 'draw', { count: 1 })
-    await waitFor(() => lb.got.length >= 2)
+    await waitFor(() => lb.got.filter((m) => m.event === 'delta').length >= 2)
+    lb.got = lb.got.filter((m) => m.event === 'delta') // (el canal de la sala también lleva avisos del lobby)
     // A1: el evento no lleva datos de la mesa, solo la versión.
     // (Realtime añade su propio `id` de mensaje; aparte de eso solo viaja `v`.)
     expect(lb.got.map((m) => m.payload.v)).toEqual([2, 3])
@@ -408,9 +410,11 @@ d('casos límite de seguridad', () => {
     expect(await rpcError(c, 'game_get_view', { p_room: room })).toContain('not_member')
     await rpc(b, 'game_leave_room', { p_room: room })
     expect(await rpcError(b, 'game_history', { p_room: room })).toContain('not_member')
-    const lb = await listen(b, `game:${room}:${b.id}`)
-    expect(lb.status).not.toBe('SUBSCRIBED')
-    await lb.close()
+    for (const topic of [`game:${room}`, `game:${room}:${b.id}`]) {
+      const l = await listen(b, topic)
+      expect(l.status).not.toBe('SUBSCRIBED')
+      await l.close()
+    }
   })
 
   it('al terminar la partida la mesa queda en solo lectura', async () => {

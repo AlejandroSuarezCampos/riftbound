@@ -1,4 +1,3 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
@@ -7,7 +6,7 @@ import { haptic } from '../../lib/hooks'
 import { useCatalog, useStore } from '../../store'
 import type { GameApi } from '../core/api'
 import { toGameError } from '../core/errors'
-import { useTable, type ConnState } from '../core/hooks'
+import { useTable, type ConnState, type HintBus } from '../core/hooks'
 import { findCard, undoable } from '../core/tableState'
 import type { ActionType, CardView, RoomInfo } from '../core/types'
 import { LAYOUTS } from '../riftbound/layout'
@@ -36,13 +35,14 @@ function indexAt(zoneEl: Element, x: number, skip: Set<string>) {
   return i
 }
 
-export default function TablePage({ api, sb, room, online, roomConn }: { api: GameApi; sb: SupabaseClient; room: RoomInfo; online: Set<string>; roomConn: ConnState }) {
+export default function TablePage({ api, bus, room, online, roomConn }: { api: GameApi; bus: HintBus; room: RoomInfo; online: Set<string>; roomConn: ConnState }) {
   const { user, toast } = useStore()
   const cat = useCatalog()
   const nav = useNavigate()
   const me = user!.id
   const layout = LAYOUTS[room.game_kind] ?? LAYOUTS.riftbound
-  const { state, conn, pending, error, act, sync, reload } = useTable(api, sb, room.id, me, true)
+  const { state, pending, error, act, sync, reload } = useTable(api, bus, room.id, me, true)
+  const conn = roomConn
   // Cambios fuera de las acciones (alguien sale, vuelve o es expulsado): se sincroniza la mesa.
   useEffect(() => {
     sync()
@@ -230,7 +230,7 @@ export default function TablePage({ api, sb, room, online, roomConn }: { api: Ga
   // Los demás jugadores, empezando por el siguiente asiento.
   const others = seated.filter((p) => p.user_id !== me).sort((a, b) => ((a.seat! - mySeat + 8) % 8) - ((b.seat! - mySeat + 8) % 8))
   const isPlayer = !!meP && meP.seat !== null
-  const offline = conn === 'offline' || roomConn === 'offline'
+  const offline = conn === 'offline'
   const hoverInfo = hover?.c ? cat.byId.get(hover.c) : undefined
 
   return (

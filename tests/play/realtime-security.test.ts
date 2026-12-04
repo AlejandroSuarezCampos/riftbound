@@ -44,18 +44,20 @@ d('A1: seguridad de Realtime', () => {
     const { room, users } = await startedRoom('1v1', 2)
     const [a, b] = users
     const intruder = await newUser('Intruso')
-    const topic = `game:${room}:${b.id}`
-    const own = await sub(b, topic, true)
-    const pubIntruder = await sub(intruder, topic, false)
-    const pubRival = await sub(a, topic, false)
-    expect([own.status, pubIntruder.status, pubRival.status]).toEqual(['SUBSCRIBED', 'SUBSCRIBED', 'SUBSCRIBED'])
+    const own = await sub(b, `game:${room}`, true)
+    const listeners = [
+      await sub(intruder, `game:${room}`, false),
+      await sub(a, `game:${room}`, false),
+      await sub(intruder, `game:${room}:${b.id}`, false),
+      await sub(a, `game:${room}:${b.id}`, false),
+    ]
+    expect([own, ...listeners].map((x) => x.status)).toEqual(Array(5).fill('SUBSCRIBED'))
     await act(a, room, 'draw', { count: 1 })
     await act(b, room, 'draw', { count: 1 })
     await sleep(1500)
-    expect(own.got.length).toBe(2)
-    expect(pubIntruder.got).toEqual([])
-    expect(pubRival.got).toEqual([])
-    for (const x of [own, pubIntruder, pubRival]) await x.close()
+    expect(own.got.filter((p) => 'v' in p).length).toBe(2)
+    for (const l of listeners) expect(l.got).toEqual([])
+    for (const x of [own, ...listeners]) await x.close()
   })
 
   it('nadie más puede suscribirse al canal privado de un jugador ni al de una sala ajena', async () => {
@@ -76,6 +78,8 @@ d('A1: seguridad de Realtime', () => {
     const intruder = await newUser('Intruso')
     const bPriv = await sub(b, `game:${room}:${b.id}`, true)
     const bRoom = await sub(b, `game:${room}`, true)
+    const pubRoomI = await sub(intruder, `game:${room}`, false)
+    await pubRoomI.ch.send({ type: 'broadcast', event: 'delta', payload: { v: 900 } })
     // 1) Broadcast por un canal público con el mismo nombre (intruso y rival).
     const pubI = await sub(intruder, `game:${room}:${b.id}`, false)
     const pubA = await sub(a, `game:${room}:${b.id}`, false)
@@ -96,7 +100,7 @@ d('A1: seguridad de Realtime', () => {
     }
     await sleep(2000)
     expect(bPriv.got).toEqual([])
-    expect(bRoom.got).toEqual([])
-    for (const x of [bPriv, bRoom, pubI, pubA, aRoom]) await x.close()
+    expect(bRoom.got).toEqual([]) // ningún aviso falso (ni 'delta' ni 'lobby') llega a los miembros
+    for (const x of [bPriv, bRoom, pubI, pubA, aRoom, pubRoomI]) await x.close()
   })
 })
