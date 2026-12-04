@@ -138,6 +138,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
   check('A ve sus 4 cartas en la mano', handNames.length === 4 && handNames.every((n) => n && n !== 'Carta'), handNames.join(' | '))
   await pb.waitForFunction(() => [...document.querySelectorAll('.gt-hand-count')].some((e) => e.textContent.trim() === '4'), null, { timeout: 8000 })
   check('B ve que A tiene 4 cartas en la mano', true)
+  // B9: el lector de pantalla de B anuncia lo que ha hecho A (sin nombres de cartas ocultas).
+  const live = await pb.waitForFunction(() => document.querySelector('[aria-live="polite"]')?.textContent ?? '', null, { timeout: 8000 }).then((h) => h.jsonValue())
+  check('accesibilidad: B recibe el anuncio de la acción de A', /roba 4 cartas/.test(live), live)
   const bHtml = await pb.content()
   const leaked = handNames.filter((n) => bHtml.includes(n))
   // La leyenda y el campeón de A son públicos; una carta de la mano solo "fuga" si su nombre aparece en el DOM de B.
