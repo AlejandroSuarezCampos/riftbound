@@ -573,3 +573,59 @@ begin
 end $$;
 
 revoke all on function public._game_record(public.game_rooms, uuid, text, jsonb, jsonb) from public, anon, authenticated;
+
+-- ============================================================== M4: mantenimiento periódico
+--
+-- Política de retención (ver docs/riftvault-play.md):
+--   * Se cierran las salas inactivas: lobby > 24 h, partida > 14 días, terminada > 3 días.
+--   * Al cerrarse o terminar una partida ya no se puede deshacer: se borra el estado privado
+--     guardado para deshacer (game_actions.inverse) y la copia privada de los mazos (game_decks).
+--   * Las salas cerradas se borran del todo (cartas, jugadores, historial) 30 días después.
+--   * Los intentos de unirse con código se guardan 1 día.
+--   * game_snapshots ya no se genera (no tenía uso): se vacía.
+-- Nunca toca salas en lobby o en partida activas, y no espera a salas bloqueadas por una acción
+-- en curso (SKIP LOCKED): las procesa en la siguiente ejecución.
+--
+-- No es ejecutable desde la API. Se programa con pg_cron (Database → Extensions → pg_cron):
+--   select cron.schedule('riftvault-play-maintenance', '17 * * * *', 'select public.game_maintenance()');
+create or replace function public.game_maintenance(p_purge_after interval default interval '30 days') returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  closed int; purged int; trimmed int; decks int; snaps int; attempts int;
+begin
+  with stale as (
+    select id from public.game_rooms
+     where (status = 'lobby' and last_activity_at < now() - interval '24 hours')
+        or (status = 'playing' and last_activity_at < now() - interval '14 days')
+        or (status = 'finished' and last_activity_at < now() - interval '3 days')
+     for update skip locked)
+  update public.game_rooms g set status = 'closed', ended_at = coalesce(g.ended_at, now())
+    from stale where g.id = stale.id;
+  get diagnostics closed = row_count;
+
+  with done as (select id from public.game_rooms where status in ('finished', 'closed') for update skip locked)
+  update public.game_actions a set inverse = null
+    from done where a.room_id = done.id and a.inverse is not null;
+  get diagnostics trimmed = row_count;
+
+  with done as (select id from public.game_rooms where status in ('finished', 'closed') for update skip locked)
+  delete from public.game_decks g using done where g.room_id = done.id;
+  get diagnostics decks = row_count;
+
+  with old as (
+    select id from public.game_rooms
+     where status = 'closed' and coalesce(ended_at, last_activity_at) < now() - p_purge_after
+     for update skip locked)
+  delete from public.game_rooms g using old where g.id = old.id; -- en cascada: jugadores, cartas, historial
+  get diagnostics purged = row_count;
+
+  delete from public.game_snapshots;
+  get diagnostics snaps = row_count;
+  delete from public.game_join_attempts where at < now() - interval '1 day';
+  get diagnostics attempts = row_count;
+
+  return jsonb_build_object('closed', closed, 'undo_data_trimmed', trimmed, 'deck_copies_deleted', decks,
+                            'rooms_purged', purged, 'snapshots_deleted', snaps, 'join_attempts_deleted', attempts);
+end $$;
+
+revoke all on function public.game_maintenance(interval) from public, anon, authenticated;
