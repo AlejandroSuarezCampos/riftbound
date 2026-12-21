@@ -20,6 +20,7 @@ if (!APP || !URL || !ANON) {
   console.log('Faltan E2E_APP_URL / SUPABASE_TEST_URL / SUPABASE_TEST_ANON_KEY: se omite la prueba')
   process.exit(0)
 }
+let EMAIL_DOMAIN = 'e2e.local'
 fs.mkdirSync(SHOTS, { recursive: true })
 
 const cards = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'public', 'data', 'cards.json'), 'utf8')).cards
@@ -57,7 +58,7 @@ function deckFor(legendName) {
 
 async function makeUser(name, legend) {
   const sb = createClient(URL, ANON, { auth: { persistSession: false } })
-  const email = `${name.toLowerCase()}-${Date.now()}@e2e.local`
+  const email = `${name.toLowerCase()}-${Date.now()}@${EMAIL_DOMAIN}`
   const password = 'e2e-password-123'
   const { error } = await sb.auth.signUp({ email, password, options: { data: { full_name: name } } })
   if (error) throw error
@@ -77,6 +78,15 @@ async function login(page, u) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 ;(async () => {
+  // Protección: aborta ANTES de crear usuarios si el destino o la build no son seguros.
+  const g = await import('../../scripts/staging/target-guard.mjs')
+  try {
+    EMAIL_DOMAIN = g.assertTestTarget({ url: URL, anonKey: ANON, emailDomain: process.env.SUPABASE_TEST_EMAIL_DOMAIN ?? 'e2e.local' }).emailDomain
+    await g.assertAppTarget(APP, URL)
+  } catch (e) {
+    console.error(e.message)
+    process.exit(2)
+  }
   const browser = await chromium.launch()
   const a = await makeUser('Ana', "Kai'Sa")
   const b = await makeUser('Beto', 'Volibear')

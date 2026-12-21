@@ -21,8 +21,18 @@ const check = (n, ok, extra = '') => {
 }
 
 ;(async () => {
+  // Protección: aborta ANTES de crear usuarios si el destino o la build no son seguros.
+  const g = await import('../../scripts/staging/target-guard.mjs')
+  let domain
+  try {
+    domain = g.assertTestTarget({ url: URL, anonKey: ANON, emailDomain: process.env.SUPABASE_TEST_EMAIL_DOMAIN ?? 'e2e.local' }).emailDomain
+    await g.assertAppTarget(APP, URL)
+  } catch (e) {
+    console.error(e.message)
+    process.exit(2)
+  }
   const sb = createClient(URL, ANON, { auth: { persistSession: false } })
-  const email = `reg-${Date.now()}@e2e.local`
+  const email = `reg-${Date.now()}@${domain}`
   await sb.auth.signUp({ email, password: 'e2e-password-123', options: { data: { full_name: 'Reg' } } })
   const { data: deck } = await sb.from('decks').insert({ name: 'Regresión', legend: null, champion: null, cards: [] }).select().single()
   await sb.from('collection_items').insert({ card_id: 'cm847440', qty: 2 })

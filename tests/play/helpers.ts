@@ -1,13 +1,25 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
+import { assertTestTarget } from '../../scripts/staging/target-guard.mjs'
+
 /**
  * Utilidades para las pruebas de integración contra una instancia de Supabase (local con
- * `supabase start`). Solo usan la clave anónima pública: cada jugador es un usuario real que se
- * registra y actúa con su propia sesión, igual que en el navegador.
+ * `supabase start`, o un proyecto de STAGING verificado). Solo usan la clave pública: cada jugador
+ * es un usuario real que se registra y actúa con su propia sesión, igual que en el navegador.
+ *
+ * Protección: si hay destino configurado, se valida ANTES de cualquier petición. Un destino remoto
+ * exige STAGING_PROJECT_REF y PROD_PROJECT_REFS (ver docs/staging-play.md); cualquier problema
+ * lanza un error al importar este módulo y aborta la suite. Sin destino, las pruebas se omiten.
  */
 export const URL = process.env.SUPABASE_TEST_URL ?? ''
 export const ANON = process.env.SUPABASE_TEST_ANON_KEY ?? ''
 export const enabled = Boolean(URL && ANON)
+if (!enabled && (URL || ANON)) throw new Error('[destino no autorizado] SUPABASE_TEST_URL y SUPABASE_TEST_ANON_KEY van juntas.')
+/** Destino verificado; el dominio de los correos ficticios solo puede ser uno reservado. */
+export const TARGET = enabled
+  ? assertTestTarget({ url: URL, anonKey: ANON, emailDomain: process.env.SUPABASE_TEST_EMAIL_DOMAIN ?? 'test.local', dbUrl: process.env.SUPABASE_TEST_DB_URL })
+  : null
+const EMAIL_DOMAIN = TARGET?.emailDomain ?? 'test.local'
 
 export interface TestUser {
   sb: SupabaseClient
@@ -18,7 +30,7 @@ export interface TestUser {
 let n = 0
 export async function newUser(name: string): Promise<TestUser> {
   const sb = createClient(URL, ANON, { auth: { persistSession: false, autoRefreshToken: false } })
-  const email = `${name.toLowerCase()}-${Date.now()}-${n++}-${Math.random().toString(36).slice(2, 7)}@test.local`
+  const email = `${name.toLowerCase()}-${Date.now()}-${n++}-${Math.random().toString(36).slice(2, 7)}@${EMAIL_DOMAIN}`
   const { data, error } = await sb.auth.signUp({ email, password: 'secret-pass-123', options: { data: { full_name: name } } })
   if (error || !data.user) throw new Error(`signUp: ${error?.message}`)
   return { sb, id: data.user.id, name }
