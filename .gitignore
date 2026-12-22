@@ -13,6 +13,12 @@ dist-ssr
 dist-staging
 *.local
 
+# Credenciales y configuración local: nunca se versionan (.env, .env.production, .env.*.local…).
+# Solo la plantilla sin secretos .env.example se puede versionar.
+.env
+.env.*
+!.env.example
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
