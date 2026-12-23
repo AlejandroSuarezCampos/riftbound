@@ -150,11 +150,16 @@
   display: flex;
   gap: 6px;
   align-items: center;
+  min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
 }
 .gt-actions::-webkit-scrollbar {
   display: none;
+}
+.gt-actions > *,
+.gt-top > .btn.icon {
+  flex: none;
 }
 .gt-more-menu {
   position: absolute;
@@ -697,7 +702,6 @@
     display: none;
   }
   .gt-title b {
-    white-space: nowrap;
     font-size: 13px;
   }
   .gt-top .btn.sm {
@@ -742,9 +746,43 @@
   .gp-code-big {
     font-size: 30px;
   }
+  .gp-host .segmented {
+    flex-wrap: wrap;
+  }
   .gp-seats {
     grid-template-columns: 1fr;
   }
+}
+
+/* Teléfonos: la cabecera de la mesa entra entera sin deslizar (el nombre del modo se parte en líneas). */
+@media (max-width: 480px) {
+  .gt-top {
+    gap: 4px;
+    padding: 6px;
+  }
+  .gt-actions {
+    gap: 4px;
+  }
+  .gt-title {
+    flex: 1 1 0;
+  }
+  .gt-title b {
+    font-size: 11px;
+  }
+  .gt-top .btn.sm {
+    padding: 5px 7px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 350px) {
+  .gt-title {
+    display: none;
+  }
+}
+
+/* El adorno animado del fondo crece por la derecha y ensancharía la página (y con ella, la mesa). */
+.trails {
+  overflow-x: clip;
 }
 
 /* Solo para lectores de pantalla (anuncios de lo que hacen los demás jugadores). */

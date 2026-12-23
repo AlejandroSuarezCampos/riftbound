@@ -73,6 +73,32 @@ async function makeUser(name, legend, exclude) {
   return { email, password, name }
 }
 
+/**
+ * Lo que se sale de la pantalla por la derecha (Playwright pulsa botones aunque no se vean, así que hay
+ * que medirlo). El adorno animado del fondo se lleva a su tamaño máximo para que el resultado sea estable.
+ */
+function outOfView(page, buttons) {
+  const width = page.viewportSize().width
+  return page.evaluate(async ([W, names]) => {
+    for (const a of document.getAnimations()) {
+      if (a.animationName !== 'trail-drift') continue
+      a.pause()
+      a.currentTime = 18000
+    }
+    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)))
+    const out = []
+    const page = document.documentElement.scrollWidth
+    if (page > W) out.push(`página de ${page} px en ${W}`)
+    for (const n of names) {
+      const b = [...document.querySelectorAll('.gt-top button')].find((x) => (x.getAttribute('aria-label') ?? x.textContent) === n)
+      const box = b?.getBoundingClientRect()
+      const row = b?.closest('.gt-actions')?.getBoundingClientRect()
+      if (!box || box.left < (row?.left ?? 0) - 1 || box.right > Math.min(W, row?.right ?? W) + 1) out.push(n)
+    }
+    return out
+  }, [width, buttons])
+}
+
 async function login(page, u) {
   await page.goto(APP)
   await page.getByPlaceholder('Email').fill(u.email)
@@ -340,6 +366,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
     const b = [...document.querySelectorAll('button')].find((x) => x.textContent.includes('Empezar partida'))
     return b && !b.disabled
   }, null, { timeout: 10000 })
+  const lobbyOut = await outOfView(fede, [])
+  check('móvil: el lobby cabe a lo ancho de la pantalla', lobbyOut.length === 0, lobbyOut.join(', '))
   await ceci.getByRole('button', { name: 'Empezar partida' }).click()
   let ffaIn = true
   for (const p of three) ffaIn = (await within(p.waitForSelector('.gt-overlay .gt-hand', { timeout: 15000 }))) && ffaIn
@@ -374,10 +402,22 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
   await fede.waitForFunction(() => document.querySelectorAll('.gt-hand [data-card]').length === 1)
   await fede.locator('.gt-hand [data-card]').first().tap()
   await fede.waitForSelector('.gt-card.sel')
+  const selOut = await outOfView(fede, ['Más opciones'])
+  check('móvil: con una carta seleccionada, «Más opciones» sigue a la vista', selOut.length === 0, selOut.join(', '))
   await fede.locator('.gt-slot').first().tap({ position: { x: 20, y: 12 } })
   let ffaSynced = true
   for (const p of three) ffaSynced = (await within(p.waitForFunction(() => document.querySelectorAll('.gt-slot [data-card]').length === 1, null, { timeout: 10000 }))) && ffaSynced
   check('todos contra todos: una carta jugada en el móvil aparece en las tres mesas', ffaSynced)
+  const header = ['Volver a mis salas', 'Robar', 'Deshacer', 'Historial', 'Más opciones']
+  const size = fede.viewportSize()
+  const tableOut = []
+  for (const w of [size.width, 390, 360, 320]) {
+    await fede.setViewportSize({ width: w, height: size.height })
+    const out = await outOfView(fede, header)
+    if (out.length) tableOut.push(`${w} px: ${out.join(', ')}`)
+  }
+  await fede.setViewportSize(size)
+  check('móvil: la mesa y todos los botones de la cabecera caben, también en pantallas pequeñas', tableOut.length === 0, tableOut.join(' · '))
   await ceci.screenshot({ path: `${SHOTS}/5-mesa-ffa-escritorio.png` })
   await fede.screenshot({ path: `${SHOTS}/5-mesa-ffa-movil.png` })
 

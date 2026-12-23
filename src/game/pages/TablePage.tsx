@@ -266,10 +266,11 @@ export default function TablePage({ api, bus, room, online, roomConn }: { api: G
               </>
             )}
             <button className="btn sm" onClick={() => setShowLog(true)}>Historial</button>
-            <button className="btn icon" onClick={() => setMore((m) => !m)} aria-label="Más opciones" aria-expanded={more}>
-              <Icon name="sliders" size={16} />
-            </button>
           </div>
+          {/* Fuera de la fila deslizable: siempre a la vista, aunque no quepan las demás acciones. */}
+          <button className="btn icon" onClick={() => setMore((m) => !m)} aria-label="Más opciones" aria-expanded={more}>
+            <Icon name="sliders" size={16} />
+          </button>
           {more && (
             <div className="gt-more-menu" onClick={() => setMore(false)}>
               {!readOnly && isPlayer && (

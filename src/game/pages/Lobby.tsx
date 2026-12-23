@@ -180,7 +180,7 @@ export default function Lobby({ api, room, online, conn, refresh }: { api: GameA
 function HostSettings({ room, busy, call, api }: { room: RoomInfo; busy: boolean; call: (fn: () => Promise<unknown>) => void; api: GameApi }) {
   const update = (mode: GameMode, max: number | null, slots: number | null) => call(() => api.updateRoom(room.id, mode, max, slots))
   return (
-    <div className="stack">
+    <div className="stack gp-host">
       <Segmented value={room.mode} options={MODES} onChange={(m) => !busy && update(m, m === 'ffa' ? 4 : null, null)} />
       {room.mode === 'ffa' && (
         <div className="row">
