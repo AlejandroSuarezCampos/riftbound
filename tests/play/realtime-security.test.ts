@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { ANON, URL, act, enabled, newUser, sleep, startedRoom, type TestUser } from './helpers'
+import { ANON, TARGET, URL, act, enabled, newUser, sleep, startedRoom, type TestUser } from './helpers'
 
 /**
  * A1 (auditoría): comportamiento real de Realtime con canales públicos y privados.
  * Los mensajes de la mesa se emiten con realtime.send(..., private => true). Se comprueba que:
- *  - un canal PÚBLICO con el mismo nombre no recibe nada (ni de un intruso ni de otro jugador);
+ *  - un canal PÚBLICO con el mismo nombre no recibe nada (ni de un intruso ni de otro jugador), y en
+ *    Supabase alojado el servidor lo rechaza;
  *  - quien no es el destinatario no puede suscribirse al canal privado;
  *  - ningún cliente (miembro o no, por WebSocket o por la API HTTP) puede hacer llegar un mensaje
  *    falso a los canales privados de la mesa.
@@ -51,7 +52,11 @@ d('A1: seguridad de Realtime', () => {
       await sub(intruder, `game:${room}:${b.id}`, false),
       await sub(a, `game:${room}:${b.id}`, false),
     ]
-    expect([own, ...listeners].map((x) => x.status)).toEqual(Array(5).fill('SUBSCRIBED'))
+    expect(own.status).toBe('SUBSCRIBED')
+    // Alojado (staging): «Allow public access» está desactivado y el servidor DEBE rechazar los
+    // canales públicos. En local esa opción no existe: se abren, pero no pueden recibir nada.
+    const publicStatus = TARGET?.mode === 'local' ? 'SUBSCRIBED' : 'CHANNEL_ERROR'
+    expect(listeners.map((x) => x.status)).toEqual(Array(4).fill(publicStatus))
     await act(a, room, 'draw', { count: 1 })
     await act(b, room, 'draw', { count: 1 })
     await sleep(1500)

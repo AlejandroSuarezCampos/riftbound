@@ -3,17 +3,18 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { GameApi } from './api'
 import { runAction } from './actFlow'
 import { GameError, toGameError } from './errors'
+import { keepChannel } from './keepChannel'
 import { applyDelta, applySync, applyView, fromView, missing, type TableState } from './tableState'
 import type { ActResult, ActionType, Hint, RoomInfo } from './types'
 
 export type ConnState = 'connecting' | 'online' | 'offline'
 
-/** Suscribe un canal privado; devuelve la función para cerrarlo. */
-async function openChannel(sb: SupabaseClient, topic: string, setup: (ch: RealtimeChannel) => void, onStatus: (s: string) => void, presenceKey?: string) {
+/** Crea y suscribe un canal privado. */
+async function openChannel(sb: SupabaseClient, topic: string, setup: (ch: RealtimeChannel) => void, onStatus: (s: string, ch: RealtimeChannel) => void, presenceKey?: string) {
   await sb.realtime.setAuth()
   const ch = sb.channel(topic, { config: { private: true, ...(presenceKey ? { presence: { key: presenceKey } } : {}) } })
   setup(ch)
-  ch.subscribe((status) => onStatus(status))
+  ch.subscribe((status) => onStatus(status, ch))
   return ch
 }
 
@@ -76,48 +77,36 @@ export function useRoom(api: GameApi, sb: SupabaseClient, roomId: string, me: st
   const member = room !== null
   useEffect(() => {
     if (!member) return
-    let ch: RealtimeChannel | null = null
-    let closed = false
-    let retry: ReturnType<typeof setTimeout> | undefined
-    const connect = async () => {
-      ch = await openChannel(
-        sb,
-        `game:${roomId}`,
-        (c) => {
-          c.on('presence', { event: 'sync' }, () => setOnline(new Set(Object.keys(c.presenceState()))))
-          c.on('broadcast', { event: 'lobby' }, soon)
-          c.on('broadcast', { event: 'delta' }, (m) => bus?.dispatchEvent(new CustomEvent('delta', { detail: m.payload })))
-        },
-        (status) => {
-          if (closed) return
-          if (status === 'SUBSCRIBED') {
-            setConn('online')
-            ch?.track({ at: Date.now() })
-            refresh()
-            bus?.dispatchEvent(new Event('subscribed'))
-          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-            setConn('offline')
-            // Reintenta con un canal nuevo (p. ej. tras volver a entrar o si caducó el token).
-            clearTimeout(retry)
-            retry = setTimeout(() => {
-              if (closed) return
-              if (ch) sb.removeChannel(ch)
-              connect()
-            }, 4000)
-          }
-        },
-        me,
-      )
-      if (closed && ch) sb.removeChannel(ch)
-    }
-    connect()
+    const close = keepChannel<RealtimeChannel>({
+      open: (report) =>
+        openChannel(
+          sb,
+          `game:${roomId}`,
+          (c) => {
+            c.on('presence', { event: 'sync' }, () => setOnline(new Set(Object.keys(c.presenceState()))))
+            c.on('broadcast', { event: 'lobby' }, soon)
+            c.on('broadcast', { event: 'delta' }, (m) => bus?.dispatchEvent(new CustomEvent('delta', { detail: m.payload })))
+          },
+          report,
+          me,
+        ),
+      remove: (c) => sb.removeChannel(c),
+      onStatus: (status, c) => {
+        if (status === 'SUBSCRIBED') {
+          setConn('online')
+          c.track({ at: Date.now() })
+          refresh()
+          bus?.dispatchEvent(new Event('subscribed'))
+        } else {
+          setConn('offline')
+        }
+      },
+    })
     // Respaldo por si se pierde algún aviso: refresco suave cada 30 s.
     const poll = setInterval(refresh, 30000)
     return () => {
-      closed = true
-      clearTimeout(retry)
       clearInterval(poll)
-      if (ch) sb.removeChannel(ch)
+      close()
     }
   }, [member, sb, roomId, me, refresh, soon, bus])
 

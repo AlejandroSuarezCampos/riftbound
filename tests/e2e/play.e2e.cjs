@@ -31,8 +31,12 @@ function check(name, ok, extra = '') {
   if (!ok) process.exitCode = 1
 }
 
-/** Mazo con cartas reales del catálogo para una leyenda (sin validar reglas). */
-function deckFor(legendName) {
+/**
+ * Mazo con cartas reales del catálogo para una leyenda (sin validar reglas). Sin copias repetidas y
+ * sin cartas de `exclude`: así, si el nombre de una carta oculta aparece en la pantalla del rival, es
+ * una fuga de verdad y no otra copia que ya era pública.
+ */
+function deckFor(legendName, exclude = new Set()) {
   const legend = cards.find((c) => c.type === 'Legend' && c.name.startsWith(legendName))
   const tags = new Set(legend.tags)
   const champion = cards.find((c) => c.type === 'Unit' && c.supertype === 'Champion' && (c.tags || []).some((t) => tags.has(t)))
@@ -40,12 +44,13 @@ function deckFor(legendName) {
   const names = new Set()
   const main = []
   for (const c of cards) {
-    if ((c.type === 'Unit' || c.type === 'Spell' || c.type === 'Gear') && !c.supertype && (c.domains || []).every((d) => dom.has(d)) && !names.has(c.name) && !c.variant) {
+    if ((c.type === 'Unit' || c.type === 'Spell' || c.type === 'Gear') && !c.supertype && (c.domains || []).every((d) => dom.has(d)) && !names.has(c.name) && !exclude.has(c.name) && !c.variant) {
       names.add(c.name)
-      main.push({ card_id: c.id, qty: 3, zone: 'main' })
-      if (main.length === 13) break
+      main.push({ card_id: c.id, qty: 1, zone: 'main' })
+      if (main.length === 39) break
     }
   }
+  if (main.length !== 39) throw new Error(`mazo de prueba incompleto para ${legendName}: ${main.length} cartas`)
   const runes = cards.filter((c) => c.type === 'Rune' && (c.domains || []).some((d) => dom.has(d)) && !c.variant).slice(0, 2)
   const bfs = cards.filter((c) => c.type === 'Battlefield' && !c.variant).slice(0, 3)
   return {
@@ -56,13 +61,13 @@ function deckFor(legendName) {
   }
 }
 
-async function makeUser(name, legend) {
+async function makeUser(name, legend, exclude) {
   const sb = createClient(URL, ANON, { auth: { persistSession: false } })
   const email = `${name.toLowerCase()}-${Date.now()}@${EMAIL_DOMAIN}`
   const password = 'e2e-password-123'
   const { error } = await sb.auth.signUp({ email, password, options: { data: { full_name: name } } })
   if (error) throw error
-  const { error: e2 } = await sb.from('decks').insert(deckFor(legend))
+  const { error: e2 } = await sb.from('decks').insert(deckFor(legend, exclude))
   if (e2) throw e2
   return { email, password, name }
 }
@@ -89,7 +94,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
   }
   const browser = await chromium.launch()
   const a = await makeUser('Ana', "Kai'Sa")
-  const b = await makeUser('Beto', 'Volibear')
+  const namesOfA = new Set(deckFor("Kai'Sa").cards.map((x) => cards.find((c) => c.id === x.card_id).name))
+  const b = await makeUser('Beto', 'Volibear', namesOfA)
 
   const ctxA = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 })
   const ctxB = await browser.newContext({ ...devices['iPhone 13'] })

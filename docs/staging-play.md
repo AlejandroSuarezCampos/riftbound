@@ -21,9 +21,17 @@ Cada paso lleva una etiqueta:
 - Necesitas en tu equipo:
   - Node 20 o superior.
   - `psql`: en macOS, `brew install libpq`; en Debian/Ubuntu, `apt install postgresql-client`.
-  - La CLI de Supabase 2.x (`brew install supabase/tap/supabase` o `npm i -g supabase`).
+  - La CLI de Supabase 2.x, en la versión con la que se han probado los scripts:
+    `npm install -g supabase@2.122.1`. Si no está en el `PATH`, indica su ruta en `SUPABASE_CLI`.
+    No ejecutes `supabase login`, `link` ni `init`: no hacen falta, y `login` crea un token con
+    acceso a todos tus proyectos.
 - Las pruebas de Realtime, de carga y de navegador usan WebSocket. Ejecútalas desde tu equipo:
   los contenedores en la nube de Claude Code no admiten WebSocket ni conexiones TCP a Postgres.
+- **Sin nada instalado (o en Windows)**: usa un **GitHub Codespace** de la rama de trabajo
+  (**Code → Codespaces → ⋯ → New with options**, máquina de 2 núcleos). Es un Linux en el
+  navegador, donde funcionan todos los pasos de esta guía. Instala `psql` con
+  `sudo apt-get update && sudo apt-get install -y postgresql-client`. Al terminar, borra el
+  codespace: contiene la contraseña de staging.
 
 ### Protecciones automáticas (no se pueden desactivar)
 
@@ -36,7 +44,14 @@ Cada paso lleva una etiqueta:
 ## 1. ✋ Crear el proyecto (plan gratuito)
 
 1. En supabase.com: **New project**, organización personal, plan **Free**, nombre
-   `riftvault-staging`, región cercana y una contraseña de base de datos **nueva**.
+   `riftvault-staging`, región europea y una contraseña de base de datos **nueva** (32 caracteres o
+   más, solo letras y números: irá dentro de una URL).
+   - *Enable Data API*: **activado**.
+   - *Grant API access to new tables automatically*: **desactivado**. Las migraciones conceden los
+     permisos necesarios de forma explícita.
+   - *Enable automatic RLS*: **desactivado**. Las migraciones ya activan RLS en todas las tablas, y
+     esa opción añade una función que `verify.sql` marca como no esperada.
+   - No conectes GitHub: las migraciones solo se aplican con el apartado 4.
 2. El plan gratuito admite 2 proyectos activos por organización y pausa los que pasan 7 días sin
    uso. Las cuotas exactas están en la página de precios vigente; la carga prevista (2 partidas,
    8 usuarios) queda muy por debajo.
@@ -50,9 +65,12 @@ Los nombres de los menús pueden variar; comprueba siempre que estás en `riftva
 
 - **Authentication → Sign In / Providers → Email**: desactiva *Confirm email*. Así las pruebas
   no envían correos: el SMTP incluido tiene un límite muy bajo y los rebotes pueden bloquearlo.
-- **Authentication → Rate limits**: la suite crea unos 110 usuarios. Sube temporalmente el límite
-  de altas o ejecuta las suites por separado.
-- **Authentication → URL configuration**: Site URL = `http://localhost:4173`.
+  Deja *Allow new users to sign up* activado, y desactivados el acceso anónimo y los demás
+  proveedores.
+- **Authentication → URL configuration**: Site URL = `http://localhost:4173`; Redirect URLs =
+  `http://localhost:4173/` y `http://127.0.0.1:4173/`, sin comodines ni direcciones públicas.
+- **Authentication → Rate limits**: no lo cambies todavía. Se sube justo antes de las pruebas
+  (apartado 5) y se restaura al terminar.
 - **Realtime → Settings**: desactiva *Allow public access* (solo canales privados).
 - **Database → Extensions → pg_cron**: opcional y sin coste (apartado 6).
 
@@ -87,7 +105,8 @@ STAGING_PROJECT_REF=<ref de staging>
 PROD_PROJECT_REFS=<ref de producción>
 ```
 
-`VITE_ENABLE_TABLE=true` solo está en este archivo, que solo se usa con `--mode staging`. Nunca
+`VITE_ENABLE_TABLE=true` solo hace falta para las pruebas en navegador; hasta entonces puede quedarse en
+`false`. Solo está en este archivo, que solo se usa con `--mode staging`. Nunca
 pongas aquí la clave `service_role` / `sb_secret_`, la contraseña de la base de datos ni un
 token personal.
 
@@ -133,7 +152,11 @@ Las dos funciones abren una subshell, así que las variables no quedan cargadas 
   Las filas `error` bloquean. Las filas `aviso` son informativas, por ejemplo los permisos por
   defecto de Supabase sobre tablas anteriores a Play, o pg_cron no instalado.
 
-## 5. Pruebas (desde tu equipo)
+## 5. Pruebas (desde tu equipo o un codespace)
+
+Antes de empezar (✋): ejecuta `npm ci` y, en **Authentication → Rate limits**, sube a **1500** solo
+el límite de *sign-ups (email/phone), sign-ins (OTP, magic link), recovery…* (por defecto, 30 cada
+5 minutos). La suite crea unos 100 usuarios. **Vuelve a ponerlo en 30 al terminar.**
 
 | Prueba | Tipo | Orden |
 |---|---|---|
@@ -149,6 +172,11 @@ Las dos funciones abren una subshell, así que las variables no quedan cargadas 
   la build usaría otro valor: la prueba E2E lo detecta y aborta.
 - `dist-staging/` está en `.gitignore`. Es solo para servirla en local: no la publiques en GitHub
   Pages.
+- La primera conexión Realtime de un proyecto recién creado o inactivo puede fallar una vez
+  (`CHANNEL_ERROR`). La app lo reintenta sola; en las pruebas, repite solo la que haya fallado y no
+  la des por buena si vuelve a fallar.
+- En staging, los canales públicos deben rechazarse (*Allow public access* desactivado): la prueba A1
+  falla si el servidor los acepta.
 - `tests/play/cleanup.test.ts` y la prueba B2 necesitan `SUPABASE_TEST_DB_URL`, que solo se admite
   en local. Contra staging se omiten.
 
@@ -189,4 +217,5 @@ Sin pg_cron, la limpieza que se ejecuta al crear salas (`_game_cleanup`) sigue f
 3. **Clave publishable de staging**: es pública por diseño. Si quieres invalidarla, crea una nueva
    en **Project Settings → API Keys** y elimina la anterior.
 4. Si no vas a seguir usando staging, pausa o elimina el proyecto desde el panel.
-5. Vuelve a dejar el límite de altas de Auth como estaba (apartado 2).
+5. Vuelve a dejar el límite de altas de Auth en 30 (apartado 5).
+6. Si usaste un codespace, bórralo en `https://github.com/codespaces`.
