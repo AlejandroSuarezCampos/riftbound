@@ -2,7 +2,8 @@
 /**
  * Prueba de extremo a extremo de Riftvault Play en navegadores reales (Playwright) contra una
  * instancia local de Supabase. Un jugador usa escritorio (ratón y arrastrar) y otro un móvil
- * emulado (toques: seleccionar y tocar la zona de destino).
+ * emulado (toques: seleccionar y tocar la zona de destino). Después, cuatro jugadores prueban 2 contra 2
+ * y todos contra todos: expulsar, mulligan y finalizar. Crea 6 usuarios.
  *
  * Uso (ver docs/riftvault-play.md):
  *   E2E_APP_URL=http://127.0.0.1:4173/ SUPABASE_TEST_URL=... SUPABASE_TEST_ANON_KEY=... node tests/e2e/play.e2e.cjs
@@ -289,6 +290,117 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
   check('2v2: una carta jugada por un jugador aparece en las cuatro mesas', synced)
   await pages4[0].screenshot({ path: `${SHOTS}/4-mesa-2v2-escritorio.png` })
   await pages4[3].screenshot({ path: `${SHOTS}/4-mesa-2v2-movil.png` })
+
+  // ---- todos contra todos, todo desde la pantalla, con los mismos cuatro jugadores
+  const [ceci, dani, eva, fede] = pages4 // fede: móvil
+  for (const p of pages4) p.on('dialog', (dlg) => dlg.accept())
+  const within = (promise) => promise.then(() => true, () => false)
+  const handIds = (p) => p.$$eval('.gt-hand [data-card]', (els) => els.map((e) => e.getAttribute('data-card')))
+  const handLabels = (p) => p.$$eval('.gt-hand [data-card]', (els) => els.map((e) => e.getAttribute('aria-label')))
+
+  await ceci.goto(`${APP}#/jugar`)
+  await ceci.locator('.gp-home').getByText('Todos contra todos', { exact: true }).click()
+  await ceci.getByRole('button', { name: 'Crear sala' }).click()
+  await ceci.waitForSelector('.gp-code-big')
+  const ffaCode = (await ceci.textContent('.gp-code-big')).replace(/\s/g, '')
+  const ffaId = ceci.url().split('/').pop()
+  for (const [i, p] of [dani, eva, fede].entries()) {
+    await p.goto(`${APP}#/jugar?codigo=${ffaCode}`)
+    await p.getByRole('button', { name: 'Entrar' }).click()
+    await p.waitForSelector('.gp-code-big')
+    await ceci.waitForFunction((n) => document.querySelectorAll('.gp-seat:not(.empty)').length === n, i + 2, { timeout: 10000 })
+  }
+  check('todos contra todos: cuatro jugadores en el lobby', true)
+
+  // ---- expulsar a Eva
+  await ceci.locator('.gp-seat', { hasText: 'Eva' }).getByRole('button', { name: 'Expulsar' }).click()
+  check('expulsar: el anfitrión ve que el asiento queda libre', await within(ceci.waitForFunction(() => document.querySelectorAll('.gp-seat:not(.empty)').length === 3, null, { timeout: 10000 })))
+  check('expulsar: la expulsada pierde la sala en su pantalla sin recargar', await within(eva.waitForFunction(() => !document.querySelector('.gp-code-big') && !document.querySelector('.gp-seat'), null, { timeout: 10000 })))
+  await eva.goto(`${APP}#/jugar?codigo=${ffaCode}`)
+  await eva.getByRole('button', { name: 'Entrar' }).click()
+  await sleep(2000)
+  const { error: evaErr } = await clients[2].rpc('game_get_room', { p_room: ffaId })
+  check('expulsar: no puede volver a entrar con el código ni leer la sala', !(await eva.$('.gp-code-big')) && !!evaErr, evaErr ? evaErr.message : 'sin error')
+
+  // ---- la partida exige todos los asientos ocupados: Fede pasa al asiento libre y la sala baja a 3
+  await fede.getByRole('button', { name: 'Sentarme aquí' }).click()
+  await ceci.waitForFunction(() => document.querySelectorAll('.gp-seat')[3]?.classList.contains('empty'), null, { timeout: 10000 })
+  await ceci.locator('.row', { hasText: 'Jugadores' }).getByText('3', { exact: true }).first().click()
+  check('todos contra todos: la sala se ajusta a tres jugadores', await within(fede.waitForFunction(() => document.querySelectorAll('.gp-seat').length === 3 && !document.querySelector('.gp-seat.empty'), null, { timeout: 10000 })))
+
+  // ---- mazos, listos y empezar
+  const three = [ceci, dani, fede]
+  for (const p of three) {
+    await p.selectOption('select[aria-label="Elegir mazo"]', { index: 1 })
+    await p.getByRole('button', { name: 'Usar' }).click()
+    await p.waitForSelector('text=Elegido:')
+  }
+  for (const p of [dani, fede]) await p.getByRole('button', { name: 'Estoy listo' }).click()
+  await ceci.waitForFunction(() => {
+    const b = [...document.querySelectorAll('button')].find((x) => x.textContent.includes('Empezar partida'))
+    return b && !b.disabled
+  }, null, { timeout: 10000 })
+  await ceci.getByRole('button', { name: 'Empezar partida' }).click()
+  let ffaIn = true
+  for (const p of three) ffaIn = (await within(p.waitForSelector('.gt-overlay .gt-hand', { timeout: 15000 }))) && ffaIn
+  const rivals = await Promise.all(three.map((p) => p.$$eval('.gt-area.flip', (els) => els.length)))
+  const ffaTeams = await ceci.$$eval('.gt-area .chip', (els) => els.filter((e) => e.textContent.startsWith('Equipo')).length)
+  check('todos contra todos: los tres entran en la mesa y ven a sus dos rivales, sin equipos', ffaIn && rivals.every((n) => n === 2) && ffaTeams === 0, `${rivals.join('/')} rivales`)
+
+  // ---- mulligan manual de Dani
+  for (let i = 1; i <= 3; i++) {
+    await dani.getByRole('button', { name: 'Robar', exact: true }).click()
+    await dani.waitForFunction((n) => document.querySelectorAll('.gt-hand [data-card]').length === n, i, { timeout: 8000 })
+  }
+  const before = await handIds(dani)
+  await dani.locator('.gt-hand [data-card]').first().dispatchEvent('contextmenu')
+  await dani.getByRole('button', { name: 'Devolver al fondo y robar 1' }).click()
+  const swapped = await within(dani.waitForFunction((id) => {
+    const ids = [...document.querySelectorAll('.gt-hand [data-card]')].map((e) => e.getAttribute('data-card'))
+    return ids.length === 3 && !ids.includes(id)
+  }, before[0], { timeout: 8000 }))
+  const after = await handIds(dani)
+  check('mulligan: cambia una carta y conserva las otras dos', swapped && before.slice(1).every((id) => after.includes(id)))
+  await ceci.getByRole('button', { name: 'Historial' }).click()
+  const mullLog = await within(ceci.waitForFunction(() => /Dani devuelve 1 carta al fondo/.test(document.querySelector('.gt-log')?.textContent ?? ''), null, { timeout: 8000 }))
+  const daniHand = await handLabels(dani)
+  const ceciHtml = await ceci.content()
+  const seen = daniHand.filter((n) => ceciHtml.includes(n))
+  check('mulligan: los rivales ven la acción, pero no las cartas', mullLog && daniHand.length === 3 && seen.length === 0, seen.join(', '))
+  await ceci.keyboard.press('Escape')
+
+  // ---- Fede (móvil) juega una carta y los tres la ven
+  await fede.getByRole('button', { name: 'Robar', exact: true }).tap()
+  await fede.waitForFunction(() => document.querySelectorAll('.gt-hand [data-card]').length === 1)
+  await fede.locator('.gt-hand [data-card]').first().tap()
+  await fede.waitForSelector('.gt-card.sel')
+  await fede.locator('.gt-slot').first().tap({ position: { x: 20, y: 12 } })
+  let ffaSynced = true
+  for (const p of three) ffaSynced = (await within(p.waitForFunction(() => document.querySelectorAll('.gt-slot [data-card]').length === 1, null, { timeout: 10000 }))) && ffaSynced
+  check('todos contra todos: una carta jugada en el móvil aparece en las tres mesas', ffaSynced)
+  await ceci.screenshot({ path: `${SHOTS}/5-mesa-ffa-escritorio.png` })
+  await fede.screenshot({ path: `${SHOTS}/5-mesa-ffa-movil.png` })
+
+  // ---- finalizar la partida
+  check('finalizar: solo el anfitrión tiene el botón', await (async () => {
+    await dani.getByRole('button', { name: 'Más opciones' }).click()
+    const n = await dani.getByRole('button', { name: 'Terminar partida' }).count()
+    await dani.getByRole('button', { name: 'Más opciones' }).click()
+    return n === 0
+  })())
+  await ceci.getByRole('button', { name: 'Más opciones' }).click()
+  await ceci.getByRole('button', { name: 'Terminar partida' }).click()
+  let ended = true
+  for (const p of three) {
+    ended = (await within(p.waitForSelector('text=La partida ha terminado', { timeout: 10000 }))) && ended
+    ended = (await p.getByRole('button', { name: 'Robar', exact: true }).count()) === 0 && ended
+  }
+  check('finalizar: los tres quedan en solo lectura', ended)
+  const { error: lateErr } = await clients[1].rpc('game_act', { p_room: ffaId, p_client_action_id: crypto.randomUUID(), p_expected_version: null, p_type: 'draw', p_payload: { count: 1 } })
+  check('finalizar: el servidor rechaza acciones posteriores', !!lateErr && !/could not find|schema cache/i.test(lateErr.message), lateErr ? lateErr.message : 'sin error')
+  await dani.getByRole('button', { name: 'Historial' }).click()
+  check('finalizar: el historial se puede seguir consultando', await within(dani.waitForFunction(() => document.querySelectorAll('.gt-log li').length >= 5, null, { timeout: 8000 })))
+  await dani.screenshot({ path: `${SHOTS}/6-partida-terminada.png` })
 
   check('sin errores de JavaScript en las páginas', errors.length === 0, errors.join(' / '))
   await browser.close()
